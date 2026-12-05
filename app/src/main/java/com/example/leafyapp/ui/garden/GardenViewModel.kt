@@ -227,17 +227,14 @@ class GardenViewModel(application: Application) : AndroidViewModel(application) 
                     return@launch
                 }
 
-                val query = db.collection("gardens").whereEqualTo("inviteCode", code).get().await()
-                if (query.isEmpty) {
-                    withContext(Dispatchers.Main) { onError("Mã mời không chính xác.") }
-                    return@launch
-                }
-
-                val doc = query.documents[0]
-                db.collection("gardens").document(doc.id).update("members", FieldValue.arrayUnion(uid)).await()
+                val result = com.example.leafyapp.data.iot.IotApi(getApplication()).request(
+                    "/gardens/join", "POST", org.json.JSONObject().put("inviteCode", code))
+                val members = result.getJSONArray("members")
+                val newGarden = Garden(id = result.getString("id"), name = result.optString("name"),
+                    inviteCode = result.optString("inviteCode"), ownerId = result.getString("ownerId"),
+                    members = (0 until members.length()).map { members.getString(it) })
 
                 withContext(Dispatchers.Main) {
-                    val newGarden = doc.toObject(Garden::class.java)?.apply { id = doc.id }
                     setGardenMode(newGarden)
                     onSuccess()
                 }
@@ -295,15 +292,23 @@ class GardenViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun delete(plant: UserPlant) = viewModelScope.launch {
-        if (plant.speciesId != null || repository.isV2Plant(plant.id)) {
-            runCatching { repository.deleteV2Plant(plant.id) }
-                .onSuccess { com.example.leafyapp.util.LocalPlantImages.delete(getApplication(), plant.id) }
-                .onFailure { Log.e("GardenViewModel", "deleteV2Plant", it) }
+        try {
+            if (plant.speciesId != null || repository.isV2Plant(plant.id)) {
+                repository.deleteV2Plant(plant.id, com.example.leafyapp.data.iot.IotApi(getApplication()))
+                com.example.leafyapp.util.LocalPlantImages.delete(getApplication(), plant.id)
+            } else {
+                repository.deleteUserPlant(plant, com.example.leafyapp.data.iot.IotApi(getApplication()))
+            }
+            android.widget.Toast.makeText(getApplication(), "Đã xóa ${plant.nickname}", android.widget.Toast.LENGTH_SHORT).show()
             loadCombinedPlants()
-            return@launch
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            val message = if (e is com.example.leafyapp.data.iot.IotError && e.code == "PLANT_LINKED")
+                "Cây đang liên kết thiết bị tưới. Hãy STOP và ngắt liên kết trước khi xóa."
+            else "Không thể xóa cây: ${e.message}"
+            android.widget.Toast.makeText(getApplication(), message, android.widget.Toast.LENGTH_LONG).show()
         }
-        repository.deleteUserPlant(plant)
-        loadCombinedPlants()
     }
 
     fun updatePlantName(plant: UserPlant, newName: String) = viewModelScope.launch {
@@ -312,7 +317,13 @@ class GardenViewModel(application: Application) : AndroidViewModel(application) 
             loadCombinedPlants()
             return@launch
         }
-        repository.updateUserPlant(plant.copy(nickname = newName))
+        try {
+            repository.updateUserPlant(plant.copy(nickname = newName))
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            android.widget.Toast.makeText(getApplication(), "Không thể đổi tên: ${e.message}", android.widget.Toast.LENGTH_LONG).show()
+        }
         loadCombinedPlants()
     }
 
