@@ -77,6 +77,11 @@ class PlantDetailActivity : AppCompatActivity() {
         }
         binding.btnMore.setOnClickListener { showPlantMenu(it) }
         binding.btnHealthCheck.setOnClickListener { DiagnoseActivity.start(this, plantId) }
+        binding.btnAskAssistant.setOnClickListener {
+            val name = binding.tvName.text?.toString().orEmpty().ifBlank { "Cây" }
+            startActivity(com.example.leafyapp.ui.assistant.AssistantActivity.intent(
+                this, getString(com.example.leafyapp.R.string.as_ask_plant_prefill, name), autoSend = true))
+        }
         listOf(R.string.pd_tab_overview, R.string.pd_tab_schedule, R.string.pd_tab_history).forEach {
             binding.tabs.addTab(binding.tabs.newTab().setText(it))
         }

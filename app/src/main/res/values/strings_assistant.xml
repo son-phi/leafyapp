@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="as_title">Trợ lý Leafy</string>
+    <string name="as_subtitle">Trực tuyến · hiểu khu vườn của bạn</string>
+    <string name="as_subtitle_thinking">Đang xem dữ liệu vườn…</string>
+    <string name="as_new_chat">Cuộc trò chuyện mới</string>
+    <string name="as_back">Quay lại</string>
+    <string name="as_input_hint">Hỏi Leafy về cây của bạn…</string>
+    <string name="as_send">Gửi</string>
+
+    <string name="as_welcome_title">Xin chào, mình là Leafy 🌿</string>
+    <string name="as_welcome_body">Mình đọc dữ liệu cảm biến, lịch chăm sóc và chẩn đoán của từng cây để tư vấn cho bạn. Hãy thử hỏi:</string>
+    <string name="as_disclaimer">Leafy dựa trên dữ liệu vườn của bạn nhưng vẫn có thể nhầm. Mọi hành động đều cần bạn xác nhận.</string>
+
+    <string name="as_sugg_priority">Cây nào cần chăm sóc trước?</string>
+    <string name="as_sugg_priority_sub">Xếp hạng theo mức độ cần thiết</string>
+    <string name="as_sugg_sensor">Tình trạng cây có cảm biến thế nào?</string>
+    <string name="as_sugg_sensor_sub">Độ ẩm đất, nhiệt độ, ánh sáng</string>
+    <string name="as_sugg_alert">Giải thích cảnh báo thiết bị giúp mình</string>
+    <string name="as_sugg_alert_sub">Vì sao hệ thống báo động</string>
+    <string name="as_sugg_water">Khi nào nên tưới và bón phân?</string>
+    <string name="as_sugg_water_sub">Theo loài và lịch sử chăm sóc</string>
+
+    <string name="as_follow_why">Vì sao vậy?</string>
+    <string name="as_follow_plan">Lập kế hoạch tuần này</string>
+    <string name="as_follow_priority">Cây nào cần ưu tiên?</string>
+
+    <string name="as_sources">Đã tra cứu: %1$s</string>
+    <string name="as_typing">Leafy đang xem dữ liệu vườn</string>
+    <string name="as_retry">Thử lại</string>
+
+    <string name="as_prop_header">Gợi ý hành động</string>
+    <string name="as_prop_add">Thêm vào lịch</string>
+    <string name="as_prop_done">Đã làm xong</string>
+    <string name="as_prop_dismiss">Bỏ qua</string>
+    <string name="as_prop_saving">Đang lưu…</string>
+    <string name="as_prop_added">✓ Đã thêm vào lịch chăm sóc</string>
+    <string name="as_prop_logged">✓ Đã ghi vào nhật ký chăm sóc</string>
+    <string name="as_prop_dismissed">Đã bỏ qua</string>
+    <string name="as_prop_failed">Lưu thất bại, thử lại</string>
+    <string name="as_prop_repeat">Lặp lại mỗi %1$d ngày</string>
+    <string name="as_prop_now">Làm ngay</string>
+
+    <string name="as_banner_title">Hỏi trợ lý Leafy</string>
+    <string name="as_banner_body">Tư vấn chăm sóc dựa trên cảm biến và lịch sử của từng cây</string>
+    <string name="as_banner_cta">Bắt đầu trò chuyện</string>
+    <string name="as_ask_about_plant">Hỏi Leafy về cây này</string>
+    <string name="as_ask_plant_prefill">%1$s của mình dạo này thế nào? Có cần chăm sóc gì không?</string>
+</resources>

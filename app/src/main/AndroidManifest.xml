@@ -74,6 +74,12 @@
         <activity android:name=".ui.profile.TextContentActivity" android:exported="false" android:screenOrientation="portrait"/>
         <activity android:name=".ui.tools.LightMeterActivity" android:exported="false" android:screenOrientation="portrait"/>
         <activity android:name=".ui.tools.WateringCalculatorActivity" android:exported="false"/>
+        <activity
+            android:name=".ui.assistant.AssistantActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Leafy.Assistant"
+            android:windowSoftInputMode="adjustResize|stateHidden" />
 
         <receiver
             android:name=".ui.notifications.AlarmReceiver"

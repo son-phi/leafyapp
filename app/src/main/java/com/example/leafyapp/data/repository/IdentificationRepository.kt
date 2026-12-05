@@ -59,7 +59,11 @@ object IdentificationRepository {
         if (predictions.isEmpty()) throw RepositoryError("Không nhận diện được cây trong ảnh. Hãy chụp lại rõ hơn.")
 
         val catalog = try {
-            SpeciesRepository.getAll()
+            // Loài admin vừa thêm (nhận diện bằng ảnh mẫu) chưa có trong bộ nhớ đệm → tải lại danh mục một lần.
+            SpeciesRepository.getAll().let { cached ->
+                if (predictions.all { p -> cached.any { it.aiLabel == p.species } }) cached
+                else SpeciesRepository.getAll(forceRefresh = true)
+            }
         } catch (e: Exception) {
             throw ErrorMapper.map(e, "Tải danh mục loài")
         }
