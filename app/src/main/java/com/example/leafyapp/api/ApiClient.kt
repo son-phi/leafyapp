@@ -13,7 +13,7 @@ object ApiClient {
 
     // IP Wi-Fi của máy chạy server (xem dòng "App mobile ... [Wi-Fi]" khi chạy `python main.py`).
     // Emulator Android: "http://10.0.2.2:8000/"
-    private val BASE_URL = BuildConfig.AI_BASE_URL
+    private const val BASE_URL = "https://leafy-ai-713080689378.asia-southeast1.run.app/"   // Cloud Run (leafy-ai)
 
     // Tạo logging cho debug API
     private val logging = HttpLoggingInterceptor().apply {
@@ -21,27 +21,11 @@ object ApiClient {
         redactHeader("Authorization")
     }
 
-    // Tăng timeout + Thêm header ngrok-skip-browser-warning để tránh trang cảnh báo của Ngrok
     private val okHttpClient = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)    // thời gian kết nối (sai IP / bị chặn → báo lỗi sau 10 s thay vì 60 s)
+        .connectTimeout(10, TimeUnit.SECONDS)    // thời gian kết nối (sai địa chỉ / bị chặn → báo lỗi sau 10 s thay vì 60 s)
         .writeTimeout(120, TimeUnit.SECONDS)     // thời gian upload file
-        .readTimeout(120, TimeUnit.SECONDS)      // chờ server trả về kết quả
+        .readTimeout(180, TimeUnit.SECONDS)      // chờ server trả về kết quả (Cloud Run khởi động lại sau khi nghỉ mất ~30–60 s)
         .retryOnConnectionFailure(true)
-        .addInterceptor { chain ->
-            val builder = chain.request().newBuilder()
-            if (BuildConfig.USE_DEV_BACKEND) {
-                val auth = FirebaseAuth.getInstance()
-                if (auth.app.options.projectId != "admin-leafyapp") throw java.io.IOException("Sai Firebase project dev")
-                val user = auth.currentUser ?: throw java.io.IOException("Vui lòng đăng nhập")
-                val token = Tasks.await(user.getIdToken(false), 15, TimeUnit.SECONDS).token
-                    ?: throw java.io.IOException("Không lấy được phiên đăng nhập")
-                builder.header("Authorization", "Bearer $token")
-            }
-            val request = builder
-                .header("ngrok-skip-browser-warning", "true")
-                .build()
-            chain.proceed(request)
-        }
         .addInterceptor(logging)
         .build()
 
