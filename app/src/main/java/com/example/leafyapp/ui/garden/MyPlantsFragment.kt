@@ -161,6 +161,11 @@ class MyPlantsFragment : Fragment() {
         val view = layoutInflater.inflate(R.layout.bottom_sheet_plant_options, null)
         dialog.setContentView(view)
 
+        view.findViewById<View>(R.id.option_iot_water).setOnClickListener {
+            dialog.dismiss()
+            com.example.leafyapp.ui.iot.IotActivity.forPlant(requireContext(), plant.id, plant.nickname,
+                plant.gardenId, plant.speciesId != null)
+        }
         view.findViewById<View>(R.id.option_edit_name).setOnClickListener {
             dialog.dismiss()
             showRenameDialog(plant)
@@ -229,7 +234,6 @@ class MyPlantsFragment : Fragment() {
         ) {
             // Hành động khi người dùng bấm nút Delete
             viewModel.delete(plant)
-            android.widget.Toast.makeText(context, "Deleted ${plant.nickname}", android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 

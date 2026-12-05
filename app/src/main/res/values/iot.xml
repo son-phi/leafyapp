@@ -1,0 +1,7 @@
+<resources>
+    <string name="iot_watering_entry">Tưới cây</string>
+    <string name="iot_device_watering_entry">Tưới bằng thiết bị IoT</string>
+    <!-- Temporary integration tunnel; replace with stable HTTPS backend before release. -->
+    <string name="iot_backend_url" translatable="false">https://breakdown-accomplish-threatening-memorabilia.trycloudflare.com</string>
+    <string name="iot_database_url" translatable="false">https://leafyapp-cf95a-default-rtdb.asia-southeast1.firebasedatabase.app</string>
+</resources>

@@ -1,0 +1,15 @@
+<resources>
+    <style name="Theme.Leafy.Iot" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/leafy_primary</item>
+        <item name="colorOnPrimary">@android:color/white</item>
+        <item name="colorSecondary">@color/leafy_primary</item>
+        <item name="colorSurface">@color/leafy_surface</item>
+        <item name="colorOnSurface">@color/leafy_text</item>
+        <item name="colorOnSurfaceVariant">@color/leafy_text_secondary</item>
+        <item name="android:colorBackground">@color/leafy_background</item>
+        <item name="android:textColorPrimary">@color/leafy_text</item>
+        <item name="android:textColorSecondary">@color/leafy_text_secondary</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

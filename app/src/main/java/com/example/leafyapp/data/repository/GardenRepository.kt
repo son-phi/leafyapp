@@ -312,8 +312,17 @@ class GardenRepository {
         plant.userId = currentUserId ?: ""
         ref.set(plant).await()
     }
-    fun updateUserPlant(plant: UserPlant) { getPlantsRef().document(plant.id).set(plant) }
-    fun deleteUserPlant(plant: UserPlant) { getPlantsRef().document(plant.id).delete() }
+    suspend fun updateUserPlant(plant: UserPlant) {
+        val ref = plant.gardenId?.let { db.collection("gardens").document(it).collection("plants") }
+            ?: db.collection("users").document(requireNotNull(currentUserId)).collection("user_plants")
+        ref.document(plant.id).update("nickname", plant.nickname).await()
+    }
+
+    suspend fun deleteUserPlant(plant: UserPlant, api: com.example.leafyapp.data.iot.IotApi) {
+        val scope = if (plant.gardenId == null) "PERSONAL" else "GARDEN"
+        val scopeId = requireNotNull(plant.gardenId ?: currentUserId)
+        api.request("/plants/${android.net.Uri.encode(plant.id)}?scope=$scope&scopeId=${android.net.Uri.encode(scopeId)}", "DELETE")
+    }
 
     fun insertTask(task: CareTask) {
         val ref = getTasksRef().document()
@@ -383,9 +392,10 @@ class GardenRepository {
     }
 
     /** Xóa cây mới: Firestore không tự xóa collection con nên xóa từng tài liệu bằng batch (8.6). */
-    suspend fun deleteV2Plant(plantId: String) {
+    suspend fun deleteV2Plant(plantId: String, api: com.example.leafyapp.data.iot.IotApi) {
         val uid = currentUserId ?: return
         val plantRef = v2PlantsRef(uid).document(plantId)
+        api.request("/plants/${android.net.Uri.encode(plantId)}?scope=PERSONAL&scopeId=${android.net.Uri.encode(uid)}&plantCollection=V2", "DELETE")
         for (sub in listOf("careSchedules", "careLogs", "diagnoses")) {
             val docs = plantRef.collection(sub).get().await().documents
             docs.chunked(400).forEach { chunk ->
@@ -394,7 +404,7 @@ class GardenRepository {
                 batch.commit().await()
             }
         }
-        plantRef.delete().await()
+        // Root deletion was authorized transactionally by the IoT backend.
         try {
             com.google.firebase.storage.FirebaseStorage.getInstance().reference
                 .child("users/$uid/plants/$plantId/cover.jpg").delete().await()

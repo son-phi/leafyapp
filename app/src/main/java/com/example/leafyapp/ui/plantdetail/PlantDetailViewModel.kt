@@ -103,7 +103,7 @@ class PlantDetailViewModel(app: Application) : AndroidViewModel(app) {
     fun rename(name: String) = run("Đổi tên cây") { PlantDetailRepository.rename(plantId, name) }
     fun deletePlant() = run("Xóa cây") {
         _data.value?.schedules?.forEach { CareReminderScheduler.cancel(getApplication(), it.id) }
-        PlantDetailRepository.deletePlant(plantId)
+        PlantDetailRepository.deletePlant(plantId, com.example.leafyapp.data.iot.IotApi(getApplication()))
         com.example.leafyapp.util.LocalPlantImages.delete(getApplication(), plantId)
         _deleted.value = true
     }

@@ -7,6 +7,13 @@
     android:paddingVertical="16dp"
     android:background="@android:color/white">
 
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/option_iot_water"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="16dp"
+        android:text="Tưới bằng thiết bị" />
+
     <!-- Option: Edit Name -->
     <LinearLayout
         android:id="@+id/option_edit_name"

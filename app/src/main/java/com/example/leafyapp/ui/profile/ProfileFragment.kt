@@ -197,6 +197,9 @@ class ProfileFragment : Fragment() {
     }
 
     private fun setupClicks() {
+        binding.btnIot.setOnClickListener {
+            startActivity(Intent(requireContext(), com.example.leafyapp.ui.iot.IotActivity::class.java))
+        }
         binding.rowLocation.setOnClickListener { openAppSettings() }
 
         binding.rowNotifications.setOnClickListener {

@@ -16,6 +16,7 @@ local.properties
 
 # Gradle
 .gradle/
+.kotlin/
 build/
 **/build/
 
@@ -33,3 +34,5 @@ Thumbs.db
 
 # Logs
 *.log
+
+docs/
