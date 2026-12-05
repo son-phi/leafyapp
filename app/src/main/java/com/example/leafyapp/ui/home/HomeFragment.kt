@@ -53,6 +53,12 @@ class HomeFragment : Fragment() {
         // Quan sát location LiveData
         viewModel.location.observe(viewLifecycleOwner) { binding.sectionHeader.tvLocation.text = it }
 
+        // Banner trợ lý AI (bo góc cho cả các vòng tròn trang trí bên trong)
+        binding.sectionAssistant.root.clipToOutline = true
+        binding.sectionAssistant.root.setOnClickListener {
+            startActivity(com.example.leafyapp.ui.assistant.AssistantActivity.intent(requireContext()))
+        }
+
         // Clicks cho 4 tool
         binding.sectionTools.cardToolPlant.setOnClickListener {
             val args = bundleOf("CAMERA_MODE" to "Plant")

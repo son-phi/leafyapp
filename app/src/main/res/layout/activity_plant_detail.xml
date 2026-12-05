@@ -125,6 +125,16 @@
                     app:icon="@android:drawable/ic_menu_camera"
                     app:iconGravity="textStart"
                     app:iconTint="@android:color/white" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnAskAssistant"
+                    style="@style/Leafy.Button.Outlined"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/as_ask_about_plant"
+                    app:icon="@drawable/ic_sparkle"
+                    app:iconGravity="textStart"
+                    app:iconTint="@color/leafy_primary" />
             </LinearLayout>
 
             <com.google.android.material.tabs.TabLayout
