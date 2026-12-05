@@ -10,25 +10,18 @@ object ApiClient {
 
     // IP Wi-Fi của máy chạy server (xem dòng "App mobile ... [Wi-Fi]" khi chạy `python main.py`).
     // Emulator Android: "http://10.0.2.2:8000/"
-    private const val BASE_URL = "https://blurb-cattle-henna.ngrok-free.dev/"
+    private const val BASE_URL = "https://leafy-ai-713080689378.asia-southeast1.run.app/"   // Cloud Run (leafy-ai)
 
     // Tạo logging cho debug API
     private val logging = HttpLoggingInterceptor().apply {
         level = HttpLoggingInterceptor.Level.BODY
     }
 
-    // Tăng timeout + Thêm header ngrok-skip-browser-warning để tránh trang cảnh báo của Ngrok
     private val okHttpClient = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)    // thời gian kết nối (sai IP / bị chặn → báo lỗi sau 10 s thay vì 60 s)
+        .connectTimeout(10, TimeUnit.SECONDS)    // thời gian kết nối (sai địa chỉ / bị chặn → báo lỗi sau 10 s thay vì 60 s)
         .writeTimeout(120, TimeUnit.SECONDS)     // thời gian upload file
-        .readTimeout(120, TimeUnit.SECONDS)      // chờ server trả về kết quả
+        .readTimeout(180, TimeUnit.SECONDS)      // chờ server trả về kết quả (Cloud Run khởi động lại sau khi nghỉ mất ~30–60 s)
         .retryOnConnectionFailure(true)
-        .addInterceptor { chain ->
-            val request = chain.request().newBuilder()
-                .header("ngrok-skip-browser-warning", "true")
-                .build()
-            chain.proceed(request)
-        }
         .addInterceptor(logging)
         .build()
 
