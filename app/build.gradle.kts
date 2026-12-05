@@ -1,3 +1,5 @@
+import java.net.URI
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -32,6 +34,32 @@ android {
         }
     }
 
+    flavorDimensions += "environment"
+    productFlavors {
+        create("production") {
+            dimension = "environment"
+            buildConfigField("boolean", "USE_DEV_BACKEND", "false")
+            buildConfigField("String", "AI_BASE_URL", "\"https://blurb-cattle-henna.ngrok-free.dev/\"")
+        }
+        create("dev") {
+            dimension = "environment"
+            applicationIdSuffix = ".sandbox"
+            buildConfigField("boolean", "USE_DEV_BACKEND", "true")
+            val aiUrl = providers.gradleProperty("leafyDevAiUrl").getOrElse("https://dev-not-configured.invalid/")
+            require(aiUrl.startsWith("https://") && aiUrl.endsWith("/") && !aiUrl.contains('"'))
+            buildConfigField("String", "AI_BASE_URL", "\"$aiUrl\"")
+            val iotUrl = providers.gradleProperty("leafyDevIotUrl").getOrElse("https://dev-not-configured.invalid")
+            val databaseUrl = providers.gradleProperty("leafyDevDatabaseUrl").getOrElse("https://admin-leafyapp-default-rtdb.asia-southeast1.firebasedatabase.app")
+            for (url in listOf(iotUrl, databaseUrl)) {
+                val uri = URI(url)
+                require(uri.scheme == "https" && !uri.host.isNullOrBlank() && uri.userInfo == null && uri.query == null && uri.fragment == null)
+            }
+            require(URI(databaseUrl).host.startsWith("admin-leafyapp-") && URI(databaseUrl).host.endsWith(".firebasedatabase.app"))
+            resValue("string", "iot_backend_url", iotUrl.trimEnd('/'))
+            resValue("string", "iot_database_url", databaseUrl.trimEnd('/'))
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -52,6 +80,7 @@ android {
     }
 
     buildFeatures {
+        buildConfig = true
         viewBinding = true
     }
 }
@@ -68,7 +97,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.0")
     implementation("androidx.navigation:navigation-fragment-ktx:2.7.7")
     implementation("androidx.navigation:navigation-ui-ktx:2.7.7")
-    implementation(libs.firebase.storage.ktx)
 
     // --- 3. CAMERA X (QUAN TRỌNG: Nâng cấp lên 1.4.0 để sửa lỗi surfaceProvider) ---
     val cameraVersion = "1.4.0"
@@ -117,10 +145,11 @@ dependencies {
     implementation("com.google.firebase:firebase-firestore")
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-storage")
+    implementation("com.google.firebase:firebase-database")
     implementation("androidx.exifinterface:exifinterface:1.3.7")
 
     implementation("com.github.bumptech.glide:glide:4.16.0")
 
     implementation("com.google.android.gms:play-services-auth:20.7.0")
-    implementation("com.google.firebase:firebase-messaging-ktx:23.4.0")
+    implementation("com.google.firebase:firebase-messaging")
 }

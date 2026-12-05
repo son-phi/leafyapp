@@ -72,6 +72,9 @@ class PlantDetailActivity : AppCompatActivity() {
         val plantId = intent.getStringExtra(EXTRA_PLANT_ID) ?: run { finish(); return }
 
         binding.btnBack.setOnClickListener { finish() }
+        binding.btnIotWater.setOnClickListener {
+            com.example.leafyapp.ui.iot.IotActivity.forPlant(this, plantId, binding.tvName.text.toString())
+        }
         binding.btnMore.setOnClickListener { showPlantMenu(it) }
         binding.btnHealthCheck.setOnClickListener { DiagnoseActivity.start(this, plantId) }
         listOf(R.string.pd_tab_overview, R.string.pd_tab_schedule, R.string.pd_tab_history).forEach {

@@ -108,13 +108,15 @@ object PlantDetailRepository {
     }
 
     /** Xóa cây và toàn bộ lịch, nhật ký, chẩn đoán của cây. */
-    suspend fun deletePlant(plantId: String) {
+    suspend fun deletePlant(plantId: String, api: com.example.leafyapp.data.iot.IotApi) {
         val plant = plantRef(plantId)
+        val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: error("Hãy đăng nhập lại")
+        api.request("/plants/${android.net.Uri.encode(plantId)}?scope=PERSONAL&scopeId=${android.net.Uri.encode(uid)}&plantCollection=V2", "DELETE")
         for (sub in listOf("careSchedules", "careLogs", "diagnoses")) {
             plant.collection(sub).get().await().documents.chunked(400).forEach { chunk ->
                 db.batch().apply { chunk.forEach { delete(it.reference) } }.commit().await()
             }
         }
-        plant.delete().await()
+        // Root deletion is handled by the backend before child cleanup.
     }
 }

@@ -67,7 +67,7 @@ class HomeFragment : Fragment() {
             startActivity(intent)
         }
         binding.sectionTools.cardToolWater.setOnClickListener {
-            val intent = Intent(requireContext(), com.example.leafyapp.ui.tools.WateringCalculatorActivity::class.java)
+            val intent = Intent(requireContext(), com.example.leafyapp.ui.iot.IotActivity::class.java)
             startActivity(intent)
         }
 

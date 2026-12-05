@@ -52,6 +52,7 @@
             android:launchMode="singleTop"
             android:label="" />
 
+        <activity android:name=".ui.iot.IotActivity" android:exported="false" android:theme="@style/Theme.Leafy.Iot" />
         <activity android:name=".ui.search.SearchActivity" android:exported="false" />
         <activity android:name=".ui.identify.IdentifyActivity" android:exported="false" android:screenOrientation="portrait" />
         <activity android:name=".ui.addplant.AddPlantActivity" android:exported="false" android:screenOrientation="portrait" android:windowSoftInputMode="adjustResize" />
