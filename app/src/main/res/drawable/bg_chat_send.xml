@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_enabled="false">
+        <shape android:shape="oval"><solid android:color="@color/leafy_outline_strong" /></shape>
+    </item>
+    <item>
+        <shape android:shape="oval">
+            <gradient android:angle="135" android:startColor="#2E9E5E" android:endColor="@color/leafy_primary_dark" />
+        </shape>
+    </item>
+</selector>
