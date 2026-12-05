@@ -197,14 +197,14 @@
                         android:layout_gravity="center"
                         android:src="@drawable/ic_water"
                         app:tint="#039BE5"
-                        android:contentDescription="@string/iot_watering_entry" />
+                        android:contentDescription="@string/water_meter" />
                 </com.google.android.material.card.MaterialCardView>
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:text="@string/iot_watering_entry"
+                    android:text="@string/water_meter"
                     android:textAlignment="center"
                     android:textStyle="bold"
                     android:textColor="#0277BD"
@@ -214,4 +214,15 @@
         </com.google.android.material.card.MaterialCardView>
 
     </androidx.gridlayout.widget.GridLayout>
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btn_tool_iot"
+        style="@style/Leafy.Button.Outlined"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginHorizontal="8dp"
+        android:layout_marginTop="8dp"
+        android:text="@string/iot_device_watering_entry"
+        app:icon="@drawable/ic_water"
+        app:iconGravity="textStart" />
 </LinearLayout>
