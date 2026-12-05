@@ -81,6 +81,10 @@
             android:paddingBottom="8dp"/>
 
         <include
+            android:id="@+id/section_assistant"
+            layout="@layout/layout_home_assistant" />
+
+        <include
             android:id="@+id/section_tools"
             layout="@layout/layout_home_tools" />
         <include

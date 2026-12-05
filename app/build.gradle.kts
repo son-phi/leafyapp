@@ -68,7 +68,6 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.0")
     implementation("androidx.navigation:navigation-fragment-ktx:2.7.7")
     implementation("androidx.navigation:navigation-ui-ktx:2.7.7")
-    implementation(libs.firebase.storage.ktx)
 
     // --- 3. CAMERA X (QUAN TRỌNG: Nâng cấp lên 1.4.0 để sửa lỗi surfaceProvider) ---
     val cameraVersion = "1.4.0"
