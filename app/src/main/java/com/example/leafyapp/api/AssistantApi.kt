@@ -49,11 +49,8 @@ interface AssistantService {
 object AssistantClient {
     private val okHttp = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(90, TimeUnit.SECONDS)   // agent có thể gọi nhiều tool trước khi trả lời
+        .readTimeout(150, TimeUnit.SECONDS)   // agent có thể gọi nhiều tool trước khi trả lời
         .writeTimeout(30, TimeUnit.SECONDS)
-        .addInterceptor { chain ->
-            chain.proceed(chain.request().newBuilder().header("ngrok-skip-browser-warning", "true").build())
-        }
         .build()
 
     val service: AssistantService by lazy {
