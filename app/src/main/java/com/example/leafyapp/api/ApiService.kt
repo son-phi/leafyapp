@@ -32,7 +32,9 @@ interface ApiService {
     @Multipart
     @POST("/predict_disease")
     suspend fun diagnoseLeaf(
-        @Part image: MultipartBody.Part
+        @Part image: MultipartBody.Part,
+        /** aiLabel loài của cây (nếu biết) – server xử lý loài lá đốm tự nhiên. */
+        @Query("species") species: String? = null
     ): DiseaseResponse
 
     /** Chẩn đoán từ màn hình chính (8.2): một lần gọi trả loài + bệnh. */

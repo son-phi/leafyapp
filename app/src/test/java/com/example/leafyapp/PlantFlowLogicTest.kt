@@ -142,12 +142,74 @@ class PlantFlowLogicTest {
 
     @Test
     fun trend_comparesWithPreviousReliableDiagnosis() {
-        val prev = Diagnosis(lesionAreaPercent = 20.0, confidence = 90.0)
-        assertEquals(Diagnosis.TREND_IMPROVED, TreatmentPlanBuilder.trend(Diagnosis(lesionAreaPercent = 12.0, confidence = 90.0), prev))
-        assertEquals(Diagnosis.TREND_STABLE, TreatmentPlanBuilder.trend(Diagnosis(lesionAreaPercent = 23.0, confidence = 90.0), prev))
-        assertEquals(Diagnosis.TREND_WORSE, TreatmentPlanBuilder.trend(Diagnosis(lesionAreaPercent = 26.0, confidence = 90.0), prev))
-        assertNull(TreatmentPlanBuilder.trend(Diagnosis(lesionAreaPercent = 26.0, confidence = 40.0), prev))
+        val prev = Diagnosis(aiLabel = "leaf_spot", lesionAreaPercent = 20.0, confidence = 90.0)
+        fun now(pct: Double, conf: Double = 90.0) = Diagnosis(aiLabel = "leaf_spot", lesionAreaPercent = pct, confidence = conf)
+        assertEquals(Diagnosis.TREND_IMPROVED, TreatmentPlanBuilder.trend(now(12.0), prev))
+        assertEquals(Diagnosis.TREND_STABLE, TreatmentPlanBuilder.trend(now(23.0), prev))
+        assertEquals(Diagnosis.TREND_WORSE, TreatmentPlanBuilder.trend(now(26.0), prev))
+        assertNull(TreatmentPlanBuilder.trend(now(26.0, conf = 40.0), prev))
         assertEquals("HEALTHY", TreatmentPlanBuilder.healthStatusOf(Diagnosis(aiLabel = "healthy")))
+    }
+
+    @Test
+    fun trend_onlyComparesSameDisease() {
+        val healthy = Diagnosis(aiLabel = "healthy", lesionAreaPercent = 0.0, confidence = 90.0)
+        val spot3 = Diagnosis(aiLabel = "leaf_spot", lesionAreaPercent = 3.0, confidence = 90.0)
+        val rust20 = Diagnosis(aiLabel = "rust_pustules", lesionAreaPercent = 20.0, confidence = 90.0)
+        val spot10 = Diagnosis(aiLabel = "leaf_spot", lesionAreaPercent = 10.0, confidence = 90.0)
+        // khỏe → có bệnh (dù chỉ 3 %) là xấu đi, không phải "ổn định"
+        assertEquals(Diagnosis.TREND_WORSE, TreatmentPlanBuilder.trend(spot3, healthy))
+        // có bệnh → khỏe là tốt lên
+        assertEquals(Diagnosis.TREND_IMPROVED, TreatmentPlanBuilder.trend(healthy, rust20))
+        assertEquals(Diagnosis.TREND_STABLE, TreatmentPlanBuilder.trend(healthy, healthy))
+        // Gỉ sắt 20 % → Đốm lá 10 %: hai bệnh khác nhau, không so % được
+        assertNull(TreatmentPlanBuilder.trend(spot10, rust20))
+        // bản ghi cũ chỉ có diseaseId vẫn so được
+        val oldRecord = Diagnosis(diseaseId = "leaf_spot", lesionAreaPercent = 20.0, confidence = 90.0)
+        assertEquals(Diagnosis.TREND_IMPROVED, TreatmentPlanBuilder.trend(spot10, oldRecord))
+        // lịch sử: chỉ so với lần đáng tin trước đó
+        val unreliable = Diagnosis(id = "u", aiLabel = "leaf_spot", lesionAreaPercent = 50.0, confidence = 30.0)
+        val t = TreatmentPlanBuilder.trends(listOf(spot3.copy(id = "a"), unreliable, healthy.copy(id = "b")))
+        assertEquals(Diagnosis.TREND_WORSE, t["a"])
+    }
+
+    @Test
+    fun severity_tinyLesionStaysNone_noTreatmentPlan() {
+        val disease = DiseaseInfo(aiLabel = "leaf_spot", nameVi = "Đốm lá")
+        val sev = com.example.leafyapp.data.repository.DiagnosisRepository.severityOf("leaf_spot", disease, "Không bệnh")
+        assertEquals(Severity.NONE, sev)
+        assertNull(TreatmentPlanBuilder.build(disease, null, sev))
+        assertEquals(Severity.MILD,
+            com.example.leafyapp.data.repository.DiagnosisRepository.severityOf("leaf_spot", disease, "Rất nhẹ"))
+    }
+
+    @Test
+    fun severity_mapsModelLevelCodeAndText() {
+        val expected = listOf(Severity.NONE, Severity.MILD, Severity.MILD, Severity.MODERATE, Severity.SEVERE, Severity.SEVERE)
+        val texts = listOf("Không bệnh", "Rất nhẹ", "Nhẹ", "Trung bình", "Nặng", "Rất nặng")
+        expected.forEachIndexed { code, sev ->
+            val bySeverity = com.example.leafyapp.api.DiseaseSeverity(level = "chữ server đổi tên", levelCode = code)
+            assertEquals(sev, Severity.fromModelLevel(bySeverity.levelKey))          // server mới: theo mã
+            assertEquals(sev, Severity.fromModelLevel(texts[code]))                   // server cũ: theo chữ
+        }
+    }
+
+    @Test
+    fun diseaseVerdict_groupsServerStatus() {
+        fun r(status: String?, id: String? = "leaf_spot", conf: Double = 90.0, note: String? = null, reasons: List<String>? = null) =
+            com.example.leafyapp.api.DiseaseResult(diseaseId = id, confidence = conf, note = note, status = status, reasons = reasons)
+        assertEquals(com.example.leafyapp.api.DiagnosisVerdict.INVALID, r("no_leaf", id = null).verdict)
+        assertEquals(com.example.leafyapp.api.DiagnosisVerdict.INVALID, r("not_plant", id = null).verdict)
+        assertEquals(com.example.leafyapp.api.DiagnosisVerdict.INVALID, r("invalid_image", id = null).verdict)
+        assertEquals(com.example.leafyapp.api.DiagnosisVerdict.LOW_QUALITY, r("uncertain", reasons = listOf("blur")).verdict)
+        assertEquals(com.example.leafyapp.api.DiagnosisVerdict.UNCERTAIN, r("uncertain", reasons = listOf("low_conf")).verdict)
+        assertEquals(com.example.leafyapp.api.DiagnosisVerdict.RELIABLE, r("diseased", reasons = listOf("low_res")).verdict)
+        assertEquals(com.example.leafyapp.api.DiagnosisVerdict.RELIABLE, r("healthy", id = "healthy").verdict)
+        // server cũ (không có status)
+        assertEquals(com.example.leafyapp.api.DiagnosisVerdict.INVALID, r(null, id = null).verdict)
+        assertEquals(com.example.leafyapp.api.DiagnosisVerdict.UNCERTAIN, r(null, conf = 50.0).verdict)
+        assertEquals(com.example.leafyapp.api.DiagnosisVerdict.UNCERTAIN, r(null, note = "Chưa chắc chắn").verdict)
+        assertEquals(com.example.leafyapp.api.DiagnosisVerdict.RELIABLE, r(null).verdict)
     }
 
     @Test

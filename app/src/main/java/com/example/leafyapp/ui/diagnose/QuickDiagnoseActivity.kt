@@ -83,7 +83,11 @@ class QuickDiagnoseActivity : AppCompatActivity() {
                 showOnly(binding.layoutLoading)
                 Glide.with(this).load(s.photoPath).centerCrop().into(binding.imgLoading)
             }
-            is QuickUiState.Error -> { showOnly(binding.layoutError); binding.tvError.text = s.message }
+            is QuickUiState.Error -> {
+                showOnly(binding.layoutError)
+                binding.tvError.text = s.message
+                binding.btnErrorRetry.visibility = if (s.canRetry) View.VISIBLE else View.GONE
+            }
             is QuickUiState.Result -> renderResult(s)
         }
     }
@@ -109,7 +113,7 @@ class QuickDiagnoseActivity : AppCompatActivity() {
         binding.tvMetrics.text = if (s.diseaseInfo != null)
             getString(R.string.diagnose_metrics, conf, String.format(Locale.US, "%.1f", d.severity?.percentArea ?: 0.0))
         else getString(R.string.diagnose_metrics_healthy, conf)
-        val reliable = d.confidence >= 60.0 && d.note.isNullOrBlank()
+        val reliable = d.verdict == com.example.leafyapp.api.DiagnosisVerdict.RELIABLE
         binding.cardUncertain.visibility = if (reliable) View.GONE else View.VISIBLE
         binding.tvUncertainBody.text = listOfNotNull(d.note, getString(R.string.diagnose_uncertain_body)).joinToString("\n")
 
@@ -122,8 +126,7 @@ class QuickDiagnoseActivity : AppCompatActivity() {
     private fun renderCandidates(s: QuickUiState.Result) {
         val box = binding.containerCandidates
         box.removeAllViews()
-        val reliable = s.identify?.isReliable == true
-        binding.tvSpeciesHint.text = getString(if (reliable) R.string.quick_species_reliable else R.string.quick_species_uncertain)
+        binding.tvSpeciesHint.text = getString(if (s.species != null) R.string.quick_species_reliable else R.string.quick_species_reference)
         val inf = LayoutInflater.from(this)
         val candidates = s.identify?.candidates.orEmpty()
         // Loài chọn từ danh mục mà không nằm trong top 3 → hiện thêm một dòng cho loài đó
@@ -157,9 +160,12 @@ class QuickDiagnoseActivity : AppCompatActivity() {
         val inf = LayoutInflater.from(this)
         val plan = s.plan
         if (plan == null) {
-            section(c, inf, getString(if (healthy) R.string.diagnose_section_healthy else R.string.diagnose_unknown)) {
-                it.addView(text(getString(if (healthy) R.string.diagnose_healthy_body else R.string.diagnose_unknown_body)))
+            val (title, body) = when {
+                healthy -> R.string.diagnose_section_healthy to R.string.diagnose_healthy_body
+                s.diseaseInfo != null -> R.string.diagnose_section_monitor to R.string.diagnose_monitor_body   // vết ≤ 0,5 %
+                else -> R.string.diagnose_unknown to R.string.diagnose_unknown_body
             }
+            section(c, inf, getString(title)) { it.addView(text(getString(body))) }
             return
         }
         if (s.species == null) c.addView(text(getString(R.string.quick_plan_generic), secondary = true))
@@ -211,7 +217,29 @@ class QuickDiagnoseActivity : AppCompatActivity() {
             }.toTypedArray()
             MaterialAlertDialogBuilder(this@QuickDiagnoseActivity)
                 .setTitle(R.string.quick_pick_plant_title)
-                .setItems(labels) { _, i -> attachTo(sorted[i].id) }
+                .setItems(labels) { _, i -> confirmSpeciesThenAttach(s, sorted[i]) }
+                .show()
+        }
+    }
+
+    /**
+     * Loài người dùng đã chọn, hoặc loài AI nhận diện (≥ 60 %) khác loài của cây trong vườn → hỏi lại trước khi gắn.
+     * Khi gắn, màn kiểm tra sức khỏe luôn dùng loài của hồ sơ cây.
+     */
+    private fun confirmSpeciesThenAttach(s: QuickUiState.Result, plant: com.example.leafyapp.data.model.PlantProfile) {
+        val aiSpecies = s.species ?: s.identify?.takeIf { it.isReliable && it.candidates.isNotEmpty() }?.best?.species
+        if (aiSpecies == null || plant.speciesId.isBlank() || aiSpecies.id == plant.speciesId) {
+            attachTo(plant.id); return
+        }
+        lifecycleScope.launch {
+            val plantSpecies = runCatching {
+                com.example.leafyapp.data.repository.SpeciesRepository.getById(plant.speciesId)
+            }.getOrNull()?.commonName ?: plant.speciesId
+            MaterialAlertDialogBuilder(this@QuickDiagnoseActivity)
+                .setTitle(R.string.quick_species_mismatch_title)
+                .setMessage(getString(R.string.quick_species_mismatch_body, aiSpecies.commonName, plant.name, plantSpecies))
+                .setPositiveButton(R.string.quick_species_mismatch_ok) { _, _ -> attachTo(plant.id) }
+                .setNegativeButton(android.R.string.cancel, null)
                 .show()
         }
     }

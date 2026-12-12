@@ -10,6 +10,14 @@
     <string name="diagnose_retake">Chụp lại</string>
     <string name="diagnose_save">Lưu và áp dụng kế hoạch</string>
     <string name="diagnose_save_healthy">Lưu kết quả</string>
+    <string name="diagnose_save_history">Lưu vào lịch sử</string>
+    <string name="diagnose_invalid_image">Ảnh không hợp lệ: không thấy lá cây rõ ràng. Hãy chụp cận cảnh lá có dấu hiệu bất thường, đủ sáng.</string>
+    <string name="diagnose_low_quality">Ảnh %1$s nên không đủ để chẩn đoán. Hãy chụp lại ở nơi đủ sáng, giữ máy chắc tay, lấy nét vào lá.</string>
+    <string name="diagnose_low_res">Ảnh có độ phân giải thấp, kết quả có thể kém chính xác. Nên chụp gần lá hơn.</string>
+    <string name="diagnose_replace_old_plan">Thay kế hoạch điều trị đang dùng</string>
+    <string name="diagnose_replace_old_plan_sub">Kết quả chưa chắc chắn nên kế hoạch cũ được giữ nguyên, trừ khi bạn chọn mục này.</string>
+    <string name="diagnose_section_tasks_hint_uncertain">Kết quả chưa chắc chắn nên không có việc nào được chọn sẵn. Chỉ chọn việc bạn thấy phù hợp, hoặc chụp lại ảnh rõ hơn.</string>
+    <string name="diagnose_section_tasks_hint_new">Chọn việc muốn thêm vào lịch chăm sóc.</string>
     <string name="diagnose_saving">Đang lưu…</string>
     <string name="diagnose_saved">Đã lưu chẩn đoán và %1$d việc điều trị vào lịch chăm sóc</string>
     <string name="diagnose_saved_no_tasks">Đã lưu kết quả chẩn đoán</string>
@@ -20,7 +28,7 @@
     <string name="diagnose_metrics">Độ tin cậy %1$d%% · Diện tích vết bệnh %2$s%%</string>
     <string name="diagnose_metrics_healthy">Độ tin cậy %1$d%%</string>
     <string name="diagnose_uncertain_title">Kết quả chưa chắc chắn</string>
-    <string name="diagnose_uncertain_body">Độ tin cậy dưới 60%. Kết quả vẫn được lưu để tham khảo nhưng không cập nhật tình trạng sức khỏe và xu hướng của cây.</string>
+    <string name="diagnose_uncertain_body">Kết quả chưa đủ tin cậy nên chỉ được lưu vào lịch sử để tham khảo: không cập nhật tình trạng sức khỏe, không tự thay kế hoạch điều trị đang dùng.</string>
 
     <string name="severity_none">Không bệnh</string>
     <string name="severity_mild">Nhẹ</string>
@@ -31,6 +39,8 @@
     <string name="trend_stable">→ Ổn định so với lần chẩn đoán trước (%1$s%% → %2$s%%)</string>
     <string name="trend_worse">↑ Xấu đi so với lần chẩn đoán trước (%1$s%% → %2$s%%)</string>
 
+    <string name="diagnose_section_monitor">Dấu hiệu rất nhẹ – cần theo dõi</string>
+    <string name="diagnose_monitor_body">Vùng bất thường rất nhỏ (không quá 0,5% diện tích lá) nên chưa cần điều trị hay dùng thuốc. Hãy theo dõi và chụp kiểm tra lại sau 3–5 ngày; nếu vết lan rộng, ứng dụng sẽ đề xuất kế hoạch điều trị.</string>
     <string name="diagnose_section_normal">Có thể là hiện tượng bình thường</string>
     <string name="diagnose_section_causes">Nguyên nhân thường gặp</string>
     <string name="diagnose_section_care">Hướng xử lý</string>
@@ -56,7 +66,11 @@
     <string name="quick_title">Chẩn đoán bệnh trên lá</string>
     <string name="quick_loading">Đang nhận diện loài và chẩn đoán bệnh…</string>
     <string name="quick_species_title">Loài cây</string>
-    <string name="quick_species_reliable">Loài cây được nhận diện. Chọn lại nếu chưa đúng.</string>
+    <string name="quick_species_reliable">Đang dùng loài bạn đã chọn. Chọn lại nếu chưa đúng.</string>
+    <string name="quick_species_reference">Loài dưới đây nhận diện từ ảnh cận lá nên chỉ để tham khảo. Hãy chọn đúng loài để nhận hướng xử lý riêng cho loài.</string>
+    <string name="quick_species_mismatch_title">Cây này khác loài với kết quả nhận diện</string>
+    <string name="quick_species_mismatch_body">AI nhận diện ảnh là \"%1$s\", còn cây \"%2$s\" trong vườn thuộc loài \"%3$s\". Vẫn gắn kết quả chẩn đoán vào cây này?</string>
+    <string name="quick_species_mismatch_ok">Vẫn gắn</string>
     <string name="quick_species_uncertain">Chưa chắc chắn về loài (dưới 60%). Hãy chọn đúng loài để nhận hướng chăm sóc phù hợp.</string>
     <string name="quick_plan_generic">Chọn loài để có hướng xử lý riêng cho loài đó. Dưới đây là hướng xử lý chung.</string>
     <string name="quick_is_my_plant">Ảnh này là cây trong vườn của tôi</string>

@@ -12,6 +12,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.bumptech.glide.Glide
 import com.example.leafyapp.R
+import com.example.leafyapp.data.repository.IdentifyResult
 import com.example.leafyapp.databinding.ActivityIdentifyBinding
 import com.example.leafyapp.ui.addplant.AddPlantActivity
 import com.example.leafyapp.util.ImageUtils
@@ -83,6 +84,7 @@ class IdentifyActivity : AppCompatActivity() {
             is IdentifyUiState.Error -> {
                 showOnly(binding.layoutError)
                 binding.tvErrorMessage.text = state.message
+                binding.btnErrorRetry.visibility = if (state.canRetry) View.VISIBLE else View.GONE
             }
             is IdentifyUiState.Result -> renderResult(state)
         }
@@ -92,7 +94,7 @@ class IdentifyActivity : AppCompatActivity() {
         showOnly(binding.layoutResult)
         loadPhoto(binding.imgResultPhoto, state.photoPath)
 
-        binding.cardUncertain.visibility = if (state.result.isReliable) View.GONE else View.VISIBLE
+        renderUncertainBanner(state.result)
 
         // Ứng viên đang chọn mà chưa có trong danh mục
         val notInCatalog = state.selectedAiLabel != null && state.selectedSpecies == null
@@ -126,6 +128,33 @@ class IdentifyActivity : AppCompatActivity() {
         } else {
             binding.tvCandidatesTitle.text = getString(R.string.identify_candidates_title)
         }
+    }
+
+    /** Cảnh báo theo trạng thái server trả: loài chưa có trong hệ thống, ảnh kém chất lượng, hoặc độ tin cậy thấp. */
+    private fun renderUncertainBanner(result: IdentifyResult) {
+        if (result.isReliable) {
+            binding.cardUncertain.visibility = View.GONE
+            return
+        }
+        binding.cardUncertain.visibility = View.VISIBLE
+        val (title, body) = when {
+            result.isUnknownSpecies ->
+                getString(R.string.identify_unknown_species_title) to getString(R.string.identify_unknown_species_body)
+            result.hasQualityProblem ->
+                getString(R.string.identify_low_quality_title) to qualityMessage(result.reasons)
+            else -> getString(R.string.identify_uncertain_title) to getString(R.string.identify_uncertain_body)
+        }
+        binding.tvUncertainTitle.text = title
+        binding.tvUncertainBody.text = body
+    }
+
+    private fun qualityMessage(reasons: List<String>): String {
+        val parts = buildList {
+            if ("blur" in reasons) add(getString(R.string.identify_reason_blur))
+            if ("too_dark" in reasons) add(getString(R.string.identify_reason_dark))
+            if ("too_bright" in reasons) add(getString(R.string.identify_reason_bright))
+        }
+        return getString(R.string.identify_low_quality_body, parts.joinToString(", "))
     }
 
     private fun renderCandidates(state: IdentifyUiState.Result) {

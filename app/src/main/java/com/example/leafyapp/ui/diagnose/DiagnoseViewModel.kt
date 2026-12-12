@@ -24,7 +24,9 @@ sealed class DiagnoseUiState {
         val selectedTasks: Set<String>,
         val appliedChanges: Set<String>,
         val saving: Boolean = false,
-        val saveError: String? = null
+        val saveError: String? = null,
+        /** Đóng kế hoạch điều trị cũ khi lưu. Đáng tin: có; chưa chắc chắn: không, trừ khi người dùng chọn. */
+        val replaceOldPlan: Boolean = false
     ) : DiagnoseUiState()
     data class Saved(val diagnosisId: String, val taskCount: Int) : DiagnoseUiState()
 }
@@ -84,6 +86,11 @@ class DiagnoseViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = DiagnoseUiState.Pick(plant, photoPath)
     }
 
+    /** aiLabel loài của cây để server xử lý loài lá đốm; lỗi tra cứu → bỏ qua (không chặn chẩn đoán). */
+    private suspend fun speciesAiLabelOf(p: PlantProfile): String? = try {
+        p.speciesId.takeIf { it.isNotBlank() }?.let { com.example.leafyapp.data.repository.SpeciesRepository.getById(it)?.aiLabel }
+    } catch (e: Exception) { null }
+
     fun analyze() {
         val p = plant ?: return
         val path = photoPath ?: return
@@ -92,20 +99,29 @@ class DiagnoseViewModel(app: Application) : AndroidViewModel(app) {
         job = viewModelScope.launch {
             try {
                 val r = preset ?: DiagnosisRepository.analyze(
-                    compressed ?: ImageUtils.compress(getApplication(), path).also { compressed = it })
+                    compressed ?: ImageUtils.compress(getApplication(), path).also { compressed = it },
+                    speciesAiLabelOf(p))
+                // Ảnh không hợp lệ / kém chất lượng: không cho lưu, chỉ chụp lại (2.5 ngoại lệ 8b)
+                rejectMessage(r)?.let {
+                    _state.value = DiagnoseUiState.Error(it, canRetry = false)
+                    return@launch
+                }
                 val draft = DiagnosisRepository.prepare(
                     plant = p,
                     aiLabel = r.diseaseId.orEmpty(),
                     confidence = r.confidence,
-                    modelSeverityLevel = r.severity?.level,
+                    modelSeverityLevel = r.severity?.levelKey,
                     lesionAreaPercent = r.severity?.percentArea ?: 0.0,
                     modelVersion = null,
-                    modelNote = r.note
+                    modelNote = r.note,
+                    verdict = r.verdict,
+                    lowResolution = r.lowResolution
                 )
-                // Mặc định chọn sẵn mọi việc điều trị; đề xuất đổi lịch để người dùng tự tích (QT06)
-                val tasks = if (draft.snapshot?.normalCondition == true) emptySet()
+                // Đáng tin: chọn sẵn mọi việc điều trị. Chưa chắc chắn: không chọn sẵn việc nào, không thay kế hoạch cũ.
+                // Đề xuất đổi lịch luôn để người dùng tự tích (QT06).
+                val tasks = if (!draft.reliable || draft.snapshot?.normalCondition == true) emptySet()
                 else draft.snapshot?.tasks.orEmpty().map { it.key }.toSet()
-                _state.value = DiagnoseUiState.Result(path, draft, tasks, emptySet())
+                _state.value = DiagnoseUiState.Result(path, draft, tasks, emptySet(), replaceOldPlan = draft.reliable)
             } catch (e: Exception) {
                 _state.value = DiagnoseUiState.Error(ErrorMapper.map(e, "Chẩn đoán bệnh trên lá").userMessage, canRetry = true)
             }
@@ -113,6 +129,7 @@ class DiagnoseViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun toggleTask(key: String) = updateResult { it.copy(selectedTasks = it.selectedTasks.toggle(key)) }
+    fun toggleReplaceOldPlan() = updateResult { it.copy(replaceOldPlan = !it.replaceOldPlan) }
     fun toggleChange(scheduleId: String) = updateResult { it.copy(appliedChanges = it.appliedChanges.toggle(scheduleId)) }
 
     fun save() {
@@ -121,7 +138,8 @@ class DiagnoseViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = r.copy(saving = true, saveError = null)
         viewModelScope.launch {
             try {
-                val id = DiagnosisRepository.save(r.draft, r.selectedTasks, r.appliedChanges)
+                val id = DiagnosisRepository.save(r.draft, r.selectedTasks, r.appliedChanges,
+                    replaceOldPlan = r.replaceOldPlan)
                 _state.value = DiagnoseUiState.Saved(id, r.selectedTasks.size)
             } catch (e: Exception) {
                 _state.value = r.copy(saving = false, saveError = ErrorMapper.map(e, "Lưu chẩn đoán").userMessage)
@@ -134,5 +152,25 @@ class DiagnoseViewModel(app: Application) : AndroidViewModel(app) {
         if (!r.saving) _state.value = f(r)
     }
 
+    private fun rejectMessage(r: com.example.leafyapp.api.DiseaseResult): String? {
+        val app = getApplication<Application>()
+        return when (r.verdict) {
+            com.example.leafyapp.api.DiagnosisVerdict.INVALID ->
+                r.note?.takeIf { it.isNotBlank() } ?: app.getString(com.example.leafyapp.R.string.diagnose_invalid_image)
+            com.example.leafyapp.api.DiagnosisVerdict.LOW_QUALITY -> qualityMessage(app, r.reasons.orEmpty())
+            else -> null
+        }
+    }
+
     private fun Set<String>.toggle(v: String) = if (v in this) this - v else this + v
+}
+
+/** "Ảnh bị mờ, quá tối… Hãy chụp lại" – dùng chung cho màn chẩn đoán và chẩn đoán nhanh. */
+fun qualityMessage(context: android.content.Context, reasons: List<String>): String {
+    val parts = buildList {
+        if ("blur" in reasons) add(context.getString(com.example.leafyapp.R.string.identify_reason_blur))
+        if ("too_dark" in reasons) add(context.getString(com.example.leafyapp.R.string.identify_reason_dark))
+        if ("too_bright" in reasons) add(context.getString(com.example.leafyapp.R.string.identify_reason_bright))
+    }
+    return context.getString(com.example.leafyapp.R.string.diagnose_low_quality, parts.joinToString(", "))
 }

@@ -107,11 +107,14 @@ enum class Severity {
     NONE, MILD, MODERATE, SEVERE;
 
     companion object {
-        /** 6 mức của model → 3 mức của app (Rất nhẹ/Nhẹ→MILD, Trung bình→MODERATE, Nặng/Rất nặng→SEVERE). */
+        /**
+         * 6 mức của model → 3 mức của app. Nhận mã level_code (0–5) hoặc chữ (server cũ):
+         * 0 Không bệnh → NONE · 1 Rất nhẹ, 2 Nhẹ → MILD · 3 Trung bình → MODERATE · 4 Nặng, 5 Rất nặng → SEVERE.
+         */
         fun fromModelLevel(level: String?): Severity = when (level?.trim()?.lowercase()) {
-            "rất nhẹ", "nhẹ" -> MILD
-            "trung bình" -> MODERATE
-            "nặng", "rất nặng" -> SEVERE
+            "1", "2", "rất nhẹ", "nhẹ" -> MILD
+            "3", "trung bình" -> MODERATE
+            "4", "5", "nặng", "rất nặng" -> SEVERE
             else -> NONE
         }
     }

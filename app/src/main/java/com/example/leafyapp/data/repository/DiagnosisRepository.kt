@@ -38,10 +38,15 @@ data class DiagnosisDraft(
     val proposedChanges: List<ScheduleChange>,
     val previousReliable: Diagnosis?,
     /** Ghi chú của model khi ảnh kém hoặc chưa chắc chắn. */
-    val modelNote: String? = null
+    val modelNote: String? = null,
+    /** Nhóm kết quả do server quyết định (QT01). Chỉ UNCERTAIN hoặc RELIABLE mới tới bước lưu. */
+    val verdict: com.example.leafyapp.api.DiagnosisVerdict = com.example.leafyapp.api.DiagnosisVerdict.RELIABLE,
+    /** Cây đang có việc điều trị còn chạy (để hỏi người dùng có thay kế hoạch cũ không). */
+    val hasActiveTreatment: Boolean = false,
+    /** Ảnh độ phân giải thấp (chỉ cảnh báo). */
+    val lowResolution: Boolean = false
 ) {
-    /** QT01: < 60% hoặc model tự báo chưa chắc chắn → không đáng tin. */
-    val reliable: Boolean get() = confidence >= com.example.leafyapp.data.model.RELIABLE_CONFIDENCE && modelNote.isNullOrBlank()
+    val reliable: Boolean get() = verdict == com.example.leafyapp.api.DiagnosisVerdict.RELIABLE
     val isHealthy: Boolean get() = aiLabel == HEALTHY_AI_LABEL
 }
 
@@ -61,11 +66,12 @@ object DiagnosisRepository {
     private fun plantRef(plantId: String) = db.collection("users").document(uid).collection("plants").document(plantId)
 
     /** POST /predict_disease với ảnh đã nén. */
-    suspend fun analyze(imageFile: java.io.File): com.example.leafyapp.api.DiseaseResult {
+    suspend fun analyze(imageFile: java.io.File, speciesAiLabel: String? = null): com.example.leafyapp.api.DiseaseResult {
         val res = try {
             val body = imageFile.asRequestBody("image/jpeg".toMediaTypeOrNull())
             com.example.leafyapp.api.ApiClient.instance.diagnoseLeaf(
-                okhttp3.MultipartBody.Part.createFormData("file", imageFile.name, body))
+                okhttp3.MultipartBody.Part.createFormData("file", imageFile.name, body),
+                speciesAiLabel?.takeIf { it.isNotBlank() })
         } catch (e: Exception) {
             throw ErrorMapper.map(e, "Gọi API /predict_disease")
         }
@@ -98,9 +104,13 @@ object DiagnosisRepository {
     suspend fun myPlants(): List<PlantProfile> =
         db.collection("users").document(uid).collection("plants").get().await().toObjects(PlantProfile::class.java)
 
+    /**
+     * Mức độ theo thang 6 mức của model gộp về 3 mức. Vết bệnh ≤ 0,5 % (model ghi "Không bệnh") giữ NONE:
+     * chỉ gợi ý theo dõi, không sinh phác đồ điều trị (trước đây app tự nâng lên MILD, có thể kèm thuốc).
+     */
     fun severityOf(aiLabel: String, disease: DiseaseInfo?, modelSeverityLevel: String?): Severity =
         if (aiLabel == HEALTHY_AI_LABEL || disease == null) Severity.NONE
-        else Severity.fromModelLevel(modelSeverityLevel).let { if (it == Severity.NONE) Severity.MILD else it }
+        else Severity.fromModelLevel(modelSeverityLevel)
 
     suspend fun getPlant(plantId: String): PlantProfile =
         plantRef(plantId).get().await().toObject(PlantProfile::class.java)
@@ -126,18 +136,22 @@ object DiagnosisRepository {
 
     suspend fun prepare(
         plant: PlantProfile, aiLabel: String, confidence: Double, modelSeverityLevel: String?,
-        lesionAreaPercent: Double, modelVersion: String?, modelNote: String? = null
+        lesionAreaPercent: Double, modelVersion: String?, modelNote: String? = null,
+        verdict: com.example.leafyapp.api.DiagnosisVerdict = com.example.leafyapp.api.DiagnosisVerdict.RELIABLE,
+        lowResolution: Boolean = false
     ): DiagnosisDraft {
         val disease = getDisease(aiLabel)
         val severity = severityOf(aiLabel, disease, modelSeverityLevel)
         val sd = getSpecies(plant.speciesId)
         val snapshot = TreatmentPlanBuilder.build(disease, sd, severity)
         // Triệu chứng sinh lý bình thường của loài (vd. lá vàng sau mùa hoa của cây củ): không đề xuất đổi lịch
+        val current = schedules(plant.id)
         val changes = if (snapshot?.normalCondition == true) emptyList()
-        else TreatmentPlanBuilder.proposeChanges(TreatmentPlanBuilder.adjustments(disease, sd, severity), schedules(plant.id))
+        else TreatmentPlanBuilder.proposeChanges(TreatmentPlanBuilder.adjustments(disease, sd, severity), current)
         val previous = history(plant.id).firstOrNull { it.reliable }
+        val active = current.any { it.kind == CareSchedule.KIND_TREATMENT && it.active }
         return DiagnosisDraft(plant, aiLabel, disease, confidence, modelSeverityLevel, severity, lesionAreaPercent,
-            modelVersion, snapshot, changes, previous, modelNote)
+            modelVersion, snapshot, changes, previous, modelNote, verdict, active, lowResolution)
     }
 
     /** @return id của diagnosis vừa lưu. */
@@ -146,15 +160,19 @@ object DiagnosisRepository {
         selectedTaskKeys: Set<String>,
         appliedScheduleIds: Set<String>,
         imageUrl: String? = null,
-        timeOfDay: String = "08:00"
+        timeOfDay: String = "08:00",
+        /** Đóng các việc điều trị cũ còn dở. Kết quả đáng tin: mặc định có; chưa chắc chắn: chỉ khi người dùng chọn. */
+        replaceOldPlan: Boolean = draft.reliable
     ): String {
+        require(draft.verdict == com.example.leafyapp.api.DiagnosisVerdict.RELIABLE ||
+            draft.verdict == com.example.leafyapp.api.DiagnosisVerdict.UNCERTAIN) { "Ảnh không hợp lệ: không lưu" }
         val plant = plantRef(draft.plant.id)
         val diagRef = plant.collection("diagnoses").document()
         val now = Timestamp.now()
         val batch = db.batch()
 
-        // 1. Kế hoạch điều trị cũ còn dở của cây được đóng lại (lần chẩn đoán mới thay kế hoạch)
-        schedules(draft.plant.id).filter { it.kind == CareSchedule.KIND_TREATMENT && it.active }.forEach {
+        // 1. Kế hoạch điều trị cũ còn dở được đóng lại – chỉ khi lần chẩn đoán này thay kế hoạch
+        if (replaceOldPlan) schedules(draft.plant.id).filter { it.kind == CareSchedule.KIND_TREATMENT && it.active }.forEach {
             batch.update(plant.collection("careSchedules").document(it.id), mapOf("active" to false))
         }
 

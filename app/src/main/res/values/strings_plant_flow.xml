@@ -13,6 +13,15 @@
     <string name="identify_confidence">Độ tin cậy %1$d%%</string>
     <string name="identify_uncertain_title">Kết quả chưa chắc chắn</string>
     <string name="identify_uncertain_body">Độ tin cậy dưới 60%%. Hãy chọn loài đúng trong các loài có khả năng cao nhất bên dưới, hoặc chụp lại ảnh rõ hơn.</string>
+    <string name="identify_not_plant_body">Không nhận diện được cây trong ảnh. Hãy chụp rõ cây hoặc lá, đủ sáng, cây chiếm phần lớn khung hình.</string>
+    <string name="identify_invalid_image_body">Ảnh không dùng được (quá mờ, quá tối hoặc chói, quá nhỏ hoặc gần như trống). Hãy chụp lại rõ hơn.</string>
+    <string name="identify_unknown_species_title">Có thể loài này chưa có trong hệ thống</string>
+    <string name="identify_unknown_species_body">Ảnh không giống rõ loài nào AI đã học. Các loài bên dưới chỉ là gần giống nhất — hãy kiểm tra kỹ trước khi chọn, hoặc tìm loài trong danh mục.</string>
+    <string name="identify_low_quality_title">Ảnh chưa đủ chất lượng</string>
+    <string name="identify_low_quality_body">Ảnh %1$s nên kết quả chỉ để tham khảo. Hãy chụp lại ở nơi đủ sáng, giữ máy chắc tay.</string>
+    <string name="identify_reason_blur">bị mờ</string>
+    <string name="identify_reason_dark">quá tối</string>
+    <string name="identify_reason_bright">quá sáng</string>
     <string name="identify_candidates_title">Các loài có khả năng cao nhất</string>
     <string name="identify_not_in_catalog_title">Loài này chưa có thông tin chăm sóc trong hệ thống</string>
     <string name="identify_not_in_catalog_body">AI nhận diện là \"%1$s\" nhưng danh mục chưa có loài này. Bạn có thể tìm và chọn loài trong danh mục.</string>

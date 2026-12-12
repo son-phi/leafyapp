@@ -216,11 +216,13 @@
                         android:visibility="gone">
 
                         <TextView
+                            android:id="@+id/tvUncertainTitle"
                             style="@style/Leafy.Banner.Title"
                             android:text="@string/identify_uncertain_title"
                             android:textColor="@color/leafy_warning" />
 
                         <TextView
+                            android:id="@+id/tvUncertainBody"
                             style="@style/Leafy.Banner.Body"
                             android:text="@string/identify_uncertain_body" />
                     </LinearLayout>

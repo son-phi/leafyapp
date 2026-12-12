@@ -55,9 +55,12 @@ class DiagnoseActivity : AppCompatActivity() {
             context.startActivity(Intent(context, DiagnoseActivity::class.java)
                 .putExtra(EXTRA_PLANT_ID, plantId).putExtra(EXTRA_PHOTO, photoPath)
                 .putExtra(EXTRA_LABEL, r.diseaseId.orEmpty()).putExtra(EXTRA_CONF, r.confidence)
-                .putExtra(EXTRA_LEVEL, r.severity?.level).putExtra(EXTRA_AREA, r.severity?.percentArea ?: 0.0)
-                .putExtra(EXTRA_NOTE, r.note))
+                .putExtra(EXTRA_LEVEL, r.severity?.levelKey).putExtra(EXTRA_AREA, r.severity?.percentArea ?: 0.0)
+                .putExtra(EXTRA_NOTE, r.note).putExtra(EXTRA_STATUS, r.status)
+                .putStringArrayListExtra(EXTRA_REASONS, ArrayList(r.reasons.orEmpty())))
         }
+        private const val EXTRA_STATUS = "STATUS"
+        private const val EXTRA_REASONS = "REASONS"
     }
 
     private lateinit var binding: ActivityDiagnoseBinding
@@ -91,7 +94,9 @@ class DiagnoseActivity : AppCompatActivity() {
                 diseaseId = intent.getStringExtra(EXTRA_LABEL)?.ifBlank { null },
                 confidence = intent.getDoubleExtra(EXTRA_CONF, 0.0),
                 severity = com.example.leafyapp.api.DiseaseSeverity(intent.getDoubleExtra(EXTRA_AREA, 0.0), intent.getStringExtra(EXTRA_LEVEL)),
-                note = intent.getStringExtra(EXTRA_NOTE)))
+                note = intent.getStringExtra(EXTRA_NOTE),
+                status = intent.getStringExtra(EXTRA_STATUS),
+                reasons = intent.getStringArrayListExtra(EXTRA_REASONS)))
         } else viewModel.load(plantId)
 
         binding.btnBack.setOnClickListener { finish() }
@@ -181,7 +186,7 @@ class DiagnoseActivity : AppCompatActivity() {
         else getString(R.string.diagnose_metrics_healthy, conf)
 
         val previewLesion = if (d.isHealthy) 0.0 else d.lesionAreaPercent
-        val trend = TreatmentPlanBuilder.trend(d.reliable, previewLesion, d.previousReliable)
+        val trend = TreatmentPlanBuilder.trend(d.reliable, d.aiLabel, previewLesion, d.previousReliable)
         binding.tvTrend.visibility = if (trend != null) View.VISIBLE else View.GONE
         if (trend != null) {
             val before = fmt(d.previousReliable!!.lesionAreaPercent)
@@ -193,6 +198,7 @@ class DiagnoseActivity : AppCompatActivity() {
         }
 
         binding.cardUncertain.visibility = if (d.reliable) View.GONE else View.VISIBLE
+        binding.tvLowRes.visibility = if (d.lowResolution) View.VISIBLE else View.GONE
         binding.tvUncertainBody.text = listOfNotNull(d.modelNote, getString(R.string.diagnose_uncertain_body)).joinToString("\n")
 
         renderSections(s)
@@ -200,6 +206,7 @@ class DiagnoseActivity : AppCompatActivity() {
         binding.btnSave.isEnabled = !s.saving
         binding.btnSave.text = getString(when {
             s.saving -> R.string.diagnose_saving
+            !d.reliable -> R.string.diagnose_save_history
             d.snapshot == null -> R.string.diagnose_save_healthy
             else -> R.string.diagnose_save
         })
@@ -215,9 +222,12 @@ class DiagnoseActivity : AppCompatActivity() {
         val plan = d.snapshot
 
         if (plan == null) {
-            section(c, inf, getString(if (d.isHealthy) R.string.diagnose_section_healthy else R.string.diagnose_unknown)) {
-                it.addView(text(getString(if (d.isHealthy) R.string.diagnose_healthy_body else R.string.diagnose_unknown_body)))
+            val (title, body) = when {
+                d.isHealthy -> R.string.diagnose_section_healthy to R.string.diagnose_healthy_body
+                d.disease != null -> R.string.diagnose_section_monitor to R.string.diagnose_monitor_body   // vết ≤ 0,5 %
+                else -> R.string.diagnose_unknown to R.string.diagnose_unknown_body
             }
+            section(c, inf, getString(title)) { it.addView(text(getString(body))) }
             return
         }
         if (plan.normalCondition && plan.normalNote.isNotBlank()) {
@@ -229,7 +239,16 @@ class DiagnoseActivity : AppCompatActivity() {
         section(c, inf, getString(R.string.diagnose_section_care)) { b -> plan.careInfo.forEach { b.addView(text("• $it")) } }
 
         if (plan.tasks.isNotEmpty()) section(c, inf, getString(R.string.diagnose_section_tasks)) { b ->
-            b.addView(text(getString(R.string.diagnose_section_tasks_hint), secondary = true))
+            // Chưa chắc chắn: kế hoạch cũ chỉ bị thay khi người dùng tự chọn
+            if (!d.reliable && d.hasActiveTreatment) {
+                b.addView(check(getString(R.string.diagnose_replace_old_plan),
+                    getString(R.string.diagnose_replace_old_plan_sub), s.replaceOldPlan) { viewModel.toggleReplaceOldPlan() })
+            }
+            b.addView(text(getString(when {
+                !d.reliable -> R.string.diagnose_section_tasks_hint_uncertain
+                d.hasActiveTreatment -> R.string.diagnose_section_tasks_hint
+                else -> R.string.diagnose_section_tasks_hint_new
+            }), secondary = true))
             plan.tasks.forEach { t ->
                 val icon = SpeciesInfoRenderer.taskIcon(CareTaskType.parse(t.taskType))
                 val due = if (t.dueInDays <= 0) getString(R.string.task_due_today) else getString(R.string.task_due_in_days, t.dueInDays)

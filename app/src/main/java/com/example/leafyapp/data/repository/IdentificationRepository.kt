@@ -20,9 +20,38 @@ data class SpeciesCandidate(
     val species: Species?
 )
 
-data class IdentifyResult(val candidates: List<SpeciesCandidate>) {
+/**
+ * Kết quả nhận diện loài.
+ * [status] do server quyết định (kiểm tra chất lượng ảnh + ảnh có giống cây / loài đã biết không):
+ * ok | uncertain | unknown_species | not_plant | invalid_image. Null khi server cũ chưa trả → dùng ngưỡng 60% như trước.
+ * Khi [isBlocked] (ảnh rác / không phải cây) danh sách [candidates] rỗng: không gọi [best].
+ */
+data class IdentifyResult(
+    val candidates: List<SpeciesCandidate>,
+    val status: String? = null,
+    val reasons: List<String> = emptyList(),
+    val note: String? = null
+) {
     val best: SpeciesCandidate get() = candidates.first()
-    val isReliable: Boolean get() = best.confidence >= IdentificationRepository.RELIABLE_THRESHOLD
+    val isReliable: Boolean
+        get() = if (status != null) status == STATUS_OK
+        else best.confidence >= IdentificationRepository.RELIABLE_THRESHOLD
+    val isNotPlant: Boolean get() = status == STATUS_NOT_PLANT
+    val isInvalidImage: Boolean get() = status == STATUS_INVALID_IMAGE
+    /** Ảnh bị chặn trước khi nhận diện: không có loài nào để chọn, chỉ cho chụp lại (8.1 ngoại lệ 8b). */
+    val isBlocked: Boolean get() = isNotPlant || isInvalidImage
+    val isUnknownSpecies: Boolean get() = status == STATUS_UNKNOWN_SPECIES
+    /** Ảnh mờ / thiếu sáng / thừa sáng (không tính low_res – chỉ là cảnh báo). */
+    val hasQualityProblem: Boolean get() = reasons.any { it in QUALITY_REASONS }
+
+    companion object {
+        const val STATUS_OK = "ok"
+        const val STATUS_UNCERTAIN = "uncertain"
+        const val STATUS_UNKNOWN_SPECIES = "unknown_species"
+        const val STATUS_NOT_PLANT = "not_plant"
+        const val STATUS_INVALID_IMAGE = "invalid_image"
+        val QUALITY_REASONS = setOf("blur", "too_dark", "too_bright")
+    }
 }
 
 /** Nhận diện loài cây (luồng 8.1): gọi POST /predict và lưu `identifications`. */
@@ -56,6 +85,13 @@ object IdentificationRepository {
             .sortedBy { it.rank }
             .filter { it.species.isNotBlank() }
             .take(TOP_K)
+        val status = response.status
+        val reasons = response.reasons.orEmpty()
+        val note = response.note?.takeIf { it.isNotBlank() }
+        // Ảnh rác / không phải cây: server không trả loài nào.
+        if (status == IdentifyResult.STATUS_NOT_PLANT || status == IdentifyResult.STATUS_INVALID_IMAGE) {
+            return IdentifyResult(emptyList(), status, reasons, note)
+        }
         if (predictions.isEmpty()) throw RepositoryError("Không nhận diện được cây trong ảnh. Hãy chụp lại rõ hơn.")
 
         val catalog = try {
@@ -73,7 +109,7 @@ object IdentificationRepository {
                 confidence = if (p.percent > 0f) p.percent.toDouble() else p.confidence * 100.0,
                 species = catalog.find { it.aiLabel == p.species }
             )
-        })
+        }, status, reasons, note)
     }
 
     /** Lưu một bản ghi `identifications`. Trả về id. */

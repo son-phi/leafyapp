@@ -6,6 +6,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.viewModelScope
+import com.example.leafyapp.R
 import com.example.leafyapp.data.model.Species
 import com.example.leafyapp.data.repository.ErrorMapper
 import com.example.leafyapp.data.repository.IdentificationRepository
@@ -19,7 +20,8 @@ import java.io.File
 sealed class IdentifyUiState {
     data class Preview(val photoPath: String) : IdentifyUiState()
     data class Loading(val photoPath: String) : IdentifyUiState()
-    data class Error(val message: String) : IdentifyUiState()
+    /** [canRetry] = false khi gửi lại cùng ảnh chắc chắn ra cùng kết quả (ví dụ ảnh không phải cây). */
+    data class Error(val message: String, val canRetry: Boolean = true) : IdentifyUiState()
 
     /**
      * @param selectedAiLabel ứng viên AI đang chọn (null nếu chưa chọn hoặc chọn từ danh mục)
@@ -64,6 +66,17 @@ class IdentifyViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val file = compressedFile ?: ImageUtils.compress(getApplication(), photoPath).also { compressedFile = it }
                 val result = IdentificationRepository.identify(file)
+                // 8.1 ngoại lệ 8b: ảnh rác / không phải cây → báo lỗi, chỉ cho chụp lại; không lưu lịch sử nhận diện.
+                if (result.isBlocked) {
+                    val app = getApplication<Application>()
+                    _state.value = IdentifyUiState.Error(
+                        result.note ?: app.getString(
+                            if (result.isInvalidImage) R.string.identify_invalid_image_body else R.string.identify_not_plant_body
+                        ),
+                        canRetry = false
+                    )
+                    return@launch
+                }
                 val best = result.best
                 // Độ tin cậy >= 60%: chọn sẵn loài tốt nhất. Dưới 60%: để người dùng tự chọn (QT01).
                 _state.value = if (result.isReliable) {

@@ -3,6 +3,7 @@ package com.example.leafyapp.data.repository
 import com.example.leafyapp.data.model.CareSchedule
 import com.example.leafyapp.data.model.CareTaskType
 import com.example.leafyapp.data.model.Diagnosis
+import com.example.leafyapp.data.model.HEALTHY_AI_LABEL
 import com.example.leafyapp.data.model.DiseaseInfo
 import com.example.leafyapp.data.model.LevelPlan
 import com.example.leafyapp.data.model.PlanAdjustment
@@ -100,10 +101,24 @@ object TreatmentPlanBuilder {
 
     /** QT05: so với lần chẩn đoán ĐÁNG TIN gần nhất trước nó. Chỉ tính khi lần này cũng đáng tin. */
     fun trend(current: Diagnosis, previousReliable: Diagnosis?): String? =
-        trend(current.reliable, current.lesionAreaPercent, previousReliable)
+        trend(current.reliable, labelOf(current), current.lesionAreaPercent, previousReliable)
 
-    fun trend(reliable: Boolean, lesionAreaPercent: Double, previousReliable: Diagnosis?): String? {
+    /**
+     * Chỉ so % vết bệnh khi hai lần cùng một bệnh. Khỏe → có bệnh = Xấu đi; có bệnh → khỏe = Tốt lên;
+     * hai bệnh khác nhau = không so được (null).
+     */
+    fun trend(reliable: Boolean, aiLabel: String, lesionAreaPercent: Double, previousReliable: Diagnosis?): String? {
         if (!reliable || previousReliable == null) return null
+        val prevLabel = labelOf(previousReliable)
+        if (aiLabel.isBlank() || prevLabel.isBlank()) return null
+        val nowHealthy = aiLabel == HEALTHY_AI_LABEL
+        val prevHealthy = prevLabel == HEALTHY_AI_LABEL
+        when {
+            nowHealthy && prevHealthy -> return Diagnosis.TREND_STABLE
+            prevHealthy -> return Diagnosis.TREND_WORSE
+            nowHealthy -> return Diagnosis.TREND_IMPROVED
+            aiLabel != prevLabel -> return null
+        }
         val delta = lesionAreaPercent - previousReliable.lesionAreaPercent
         return when {
             delta <= -TREND_DELTA -> Diagnosis.TREND_IMPROVED
@@ -111,6 +126,9 @@ object TreatmentPlanBuilder {
             else -> Diagnosis.TREND_STABLE
         }
     }
+
+    /** Nhãn model của một lần chẩn đoán (bản ghi cũ có thể chỉ có diseaseId). */
+    private fun labelOf(d: Diagnosis): String = d.aiLabel.ifBlank { d.diseaseId.orEmpty() }
 
     /** Xu hướng của mọi lần chẩn đoán (danh sách mới → cũ), tính khi hiển thị thay vì lưu. */
     fun trends(history: List<Diagnosis>): Map<String, String?> = history.mapIndexed { i, d ->

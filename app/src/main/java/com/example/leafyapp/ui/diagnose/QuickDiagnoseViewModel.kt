@@ -21,11 +21,12 @@ import java.io.File
 
 sealed class QuickUiState {
     data class Loading(val photoPath: String) : QuickUiState()
-    data class Error(val message: String) : QuickUiState()
+    /** [canRetry] = false: ảnh không hợp lệ / kém chất lượng – gửi lại cùng ảnh vô ích, chỉ chụp lại. */
+    data class Error(val message: String, val canRetry: Boolean = true) : QuickUiState()
     data class Result(
         val photoPath: String,
         val identify: IdentifyResult?,
-        /** Loài đang chọn: tốt nhất nếu ≥ 60%, hoặc người dùng chọn lại (QT01). */
+        /** Loài người dùng đã chọn (không chọn sẵn: loài nhận diện từ ảnh cận lá chỉ để tham khảo). */
         val species: Species?,
         val disease: DiseaseResult,
         val diseaseInfo: DiseaseInfo?,
@@ -59,8 +60,23 @@ class QuickDiagnoseViewModel(app: Application) : AndroidViewModel(app) {
             try {
                 val file = compressed ?: ImageUtils.compress(getApplication(), photoPath).also { compressed = it }
                 val a = DiagnosisRepository.analyzeHome(file)
-                val best = a.species?.takeIf { it.isReliable }?.best?.species
-                show(a.species, best, a.disease)
+                // Ảnh không hợp lệ hoặc kém chất lượng: không cho Thêm cây trồng / gắn vào cây, chỉ chụp lại (2.5 – 8b)
+                val app = getApplication<Application>()
+                when (a.disease.verdict) {
+                    com.example.leafyapp.api.DiagnosisVerdict.INVALID -> {
+                        _state.value = QuickUiState.Error(a.disease.note?.takeIf { it.isNotBlank() }
+                            ?: app.getString(com.example.leafyapp.R.string.diagnose_invalid_image), canRetry = false)
+                        return@launch
+                    }
+                    com.example.leafyapp.api.DiagnosisVerdict.LOW_QUALITY -> {
+                        _state.value = QuickUiState.Error(qualityMessage(app, a.disease.reasons.orEmpty()), canRetry = false)
+                        return@launch
+                    }
+                    else -> Unit
+                }
+                // Model loài học trên ảnh cả cây; ảnh cận lá cho kết quả loài kém tin cậy → không chọn sẵn,
+                // chỉ hiện làm gợi ý "tham khảo". Người dùng chọn loài thì mới lấy hướng xử lý riêng của loài.
+                show(a.species, null, a.disease)
             } catch (e: Exception) {
                 _state.value = QuickUiState.Error(ErrorMapper.map(e, "Chẩn đoán bệnh trên lá").userMessage)
             }
@@ -84,10 +100,10 @@ class QuickDiagnoseViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun show(identify: IdentifyResult?, species: Species?, disease: DiseaseResult) {
         val label = disease.diseaseId.orEmpty()
         val (info, plan) = runCatching {
-            DiagnosisRepository.previewPlan(species?.id, label, disease.severity?.level)
+            DiagnosisRepository.previewPlan(species?.id, label, disease.severity?.levelKey)
         }.getOrDefault(null to null)
         _state.value = QuickUiState.Result(photoPath, identify, species, disease, info,
-            DiagnosisRepository.severityOf(label, info, disease.severity?.level), plan)
+            DiagnosisRepository.severityOf(label, info, disease.severity?.levelKey), plan)
     }
 
     suspend fun myPlants(): List<PlantProfile> = DiagnosisRepository.myPlants()
