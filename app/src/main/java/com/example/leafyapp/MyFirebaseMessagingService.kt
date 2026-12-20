@@ -37,7 +37,7 @@ class MyFirebaseMessagingService : FirebaseMessagingService() {
         // 3. BỘ LỌC THÔNG MINH (Smart Filter)
         var shouldShow = false
         when (type) {
-            "due_now" -> {
+            "due_now", "AUTO_WATERING_RESULT" -> {
                 // Nhắc đúng giờ: Chỉ hiện cho chính chủ Task
                 // (Áp dụng cho cả cây cá nhân và cây gia đình)
                 if (currentUid == relatedUserId) shouldShow = true

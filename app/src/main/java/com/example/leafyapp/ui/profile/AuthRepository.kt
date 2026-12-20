@@ -84,6 +84,7 @@ class AuthRepository {
 
     // Đăng xuất
     fun logout() {
+        com.example.leafyapp.data.iot.IotPickerCache.clear()
         auth.signOut()
     }
 
@@ -92,6 +93,7 @@ class AuthRepository {
         val user = auth.currentUser
         user?.delete()?.addOnCompleteListener { task ->
             if (task.isSuccessful) {
+                com.example.leafyapp.data.iot.IotPickerCache.clear()
                 onSuccess()
             } else {
                 onError(task.exception?.message ?: "Lỗi xóa tài khoản")

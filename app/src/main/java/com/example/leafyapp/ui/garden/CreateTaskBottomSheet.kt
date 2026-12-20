@@ -81,6 +81,7 @@ class CreateTaskBottomSheet : BottomSheetDialogFragment() {
             }
         }
         setupClickEvents()
+        refreshAutoWatering()
     }
 
     private fun loadTaskData(plants: List<UserPlant>) {
@@ -118,6 +119,8 @@ class CreateTaskBottomSheet : BottomSheetDialogFragment() {
             binding.tvSelectedFrequency.text = "$selectedFrequency Days"
             binding.tvSelectedTime.text = String.format("%02d:%02d", selectedHour, selectedMinute)
             binding.switchAutoReminder.isChecked = foundTask!!.isAutoReminder
+            binding.switchAutoWatering.isChecked = foundTask!!.autoWatering
+            refreshAutoWatering()
 
             binding.btnDeleteTask.visibility = View.VISIBLE
         } else {
@@ -177,6 +180,7 @@ class CreateTaskBottomSheet : BottomSheetDialogFragment() {
             .setPositiveButton("OK") { _, _ ->
                 selectedPlants.clear()
                 selectedPlants.addAll(tempSelectedList)
+                refreshAutoWatering()
 
                 // Update Text UI
                 binding.tvSelectedPlant.text = if (selectedPlants.isNotEmpty()) {
@@ -211,6 +215,7 @@ class CreateTaskBottomSheet : BottomSheetDialogFragment() {
         val adapter = TaskTypeAdapter(types, selectedTaskType) { newType ->
             // Cập nhật biến tạm
             selectedTaskType = newType
+            refreshAutoWatering()
 
             // Cập nhật UI bên ngoài Dialog
             binding.tvSelectedTaskType.text = newType.displayName
@@ -300,6 +305,14 @@ class CreateTaskBottomSheet : BottomSheetDialogFragment() {
             .show()
     }
 
+    private fun refreshAutoWatering() {
+        val supported = selectedTaskType == TaskType.WATER && selectedPlants.isNotEmpty() &&
+            selectedPlants.all { it.speciesId != null && it.gardenId == null }
+        binding.switchAutoWatering.visibility = if (supported) View.VISIBLE else View.GONE
+        binding.autoWateringHelp.visibility = if (supported) View.VISIBLE else View.GONE
+        if (!supported) binding.switchAutoWatering.isChecked = false
+    }
+
     private fun saveTask() {
         if (selectedPlants.isEmpty()) {
             Toast.makeText(context, "Please select at least one plant!", Toast.LENGTH_SHORT).show()
@@ -310,11 +323,18 @@ class CreateTaskBottomSheet : BottomSheetDialogFragment() {
             return
         }
 
+        if (binding.switchAutoWatering.isChecked && (selectedTaskType != TaskType.WATER ||
+                selectedPlants.any { it.speciesId == null || it.gardenId != null })) {
+            Toast.makeText(context, getString(com.example.leafyapp.R.string.care_auto_watering_invalid), Toast.LENGTH_LONG).show()
+            return
+        }
+
         // Tính thời gian bắt đầu
         val calendar = Calendar.getInstance()
         calendar.set(Calendar.HOUR_OF_DAY, selectedHour)
         calendar.set(Calendar.MINUTE, selectedMinute)
         calendar.set(Calendar.SECOND, 0)
+        calendar.set(Calendar.MILLISECOND, 0)
 
         // Logic tự cộng 24h nếu giờ chọn < giờ hiện tại
         if (calendar.timeInMillis <= System.currentTimeMillis()) {
@@ -335,7 +355,8 @@ class CreateTaskBottomSheet : BottomSheetDialogFragment() {
                 timeHour = selectedHour,
                 timeMinute = selectedMinute,
                 nextDueDate = timeMillis,
-                isAutoReminder = binding.switchAutoReminder.isChecked
+                isAutoReminder = binding.switchAutoReminder.isChecked || binding.switchAutoWatering.isChecked,
+                autoWatering = binding.switchAutoWatering.isChecked
             )
             viewModel.updateTask(taskToSave)
             Toast.makeText(context, "Task Updated", Toast.LENGTH_SHORT).show()
@@ -355,7 +376,8 @@ class CreateTaskBottomSheet : BottomSheetDialogFragment() {
                     timeMinute = selectedMinute,
                     startDate = timeMillis,
                     nextDueDate = timeMillis,
-                    isAutoReminder = binding.switchAutoReminder.isChecked,
+                    isAutoReminder = binding.switchAutoReminder.isChecked || binding.switchAutoWatering.isChecked,
+                    autoWatering = binding.switchAutoWatering.isChecked,
 
                     // 2 trường này để ViewModel tự điền (Family/Personal + OwnerID)
                     gardenId = null,

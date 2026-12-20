@@ -10,11 +10,11 @@
     <string name="search_placeholder">Search for anything</string>
     <string name="search_placeholder_home">Search plants, flowers, trees</string>
     <string name="cd_location">Location</string>
-    <string name="plant_tools">Plant Tools</string>
-    <string name="plant_identifier">Plant Identifier</string>
-    <string name="disease_identifier">Disease Identifier</string>
-    <string name="light_meter">Light Meter</string>
-    <string name="water_meter">Water Meter</string>
+    <string name="plant_tools">Chăm sóc cây</string>
+    <string name="plant_identifier">Nhận diện cây</string>
+    <string name="disease_identifier">Chẩn đoán bệnh</string>
+    <string name="light_meter">Đo ánh sáng</string>
+    <string name="water_meter">Tính lượng nước</string>
     <string name="free_premium_available">Free Premium Available</string>
     <string name="tap_to_claim">Tap to claim</string>
     <string name="toxicity_identifier">Toxicity Identifier</string>
