@@ -127,6 +127,10 @@ dependencies {
     implementation("com.airbnb.android:lottie:6.3.0")
     implementation("com.google.android.gms:play-services-location:21.0.1")
 
+    // ESP32 Wi-Fi setup over BLE (Espressif unified provisioning, security 1 + PoP).
+    implementation("com.github.espressif:esp-idf-provisioning-android:lib-2.3.1")
+    implementation("org.greenrobot:eventbus:3.3.1")
+
 
     // Testing
     testImplementation("junit:junit:4.13.2")

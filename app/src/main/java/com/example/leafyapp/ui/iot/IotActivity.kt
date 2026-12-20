@@ -45,6 +45,11 @@ class IotActivity : AppCompatActivity() {
     }
     private fun nodeName(n: JSONObject) = "Đầu tưới ${n.getString("nodeId").removePrefix("node_")}" +
         if (n.optString("hardwareMode") == "SIMULATED") " · Mô phỏng" else ""
+    /** Wi-Fi setup over BLE; on success continue with the pairing-code registration. */
+    private val wifiSetup = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) {
+        if (it.resultCode == RESULT_OK && scope?.optBoolean("canManage") == true) registerDevice()
+    }
+    private fun openWifiSetup() = wifiSetup.launch(android.content.Intent(this, WifiSetupActivity::class.java))
     private val recovered = mutableSetOf<String>()
     private val expandedNodes = mutableSetOf<String>()
     private var deviceCount = 0
@@ -420,7 +425,7 @@ class IotActivity : AppCompatActivity() {
             label(overview, "$deviceCount thiết bị · ${choices.size} đầu tưới", 14f)
             label(overview, "Chọn đầu tưới để xem trạng thái và điều khiển.", 13f)
             if (scope?.optBoolean("canManage") == true)
-                button(overview, "+ Thêm thiết bị", !busy) { registerDevice() }
+                button(overview, "+ Thêm thiết bị", !busy) { addDevice() }
         }
         if (choices.isEmpty()) {
             val empty = surface()
@@ -511,7 +516,8 @@ class IotActivity : AppCompatActivity() {
                 }
             }
         }
-        if (scope?.optBoolean("canManage") == true && targetPlant != null) button(cards, "+ Thêm thiết bị vào vườn", !busy) { registerDevice() }
+        if (scope?.optBoolean("canManage") == true && targetPlant != null) button(cards, "+ Thêm thiết bị vào vườn", !busy) { addDevice() }
+        if (scope?.optBoolean("canManage") == true) button(cards, "Đổi Wi-Fi cho thiết bị", !busy) { openWifiSetup() }
         else if (scope?.optBoolean("canManage") != true) label(cards, "Chỉ chủ vườn có thể thêm thiết bị hoặc gán cây.", 13f)
     }
     private fun screenMenu() {
@@ -652,6 +658,14 @@ class IotActivity : AppCompatActivity() {
             }.show()
     }
 
+    /** New device: Wi-Fi first (BLE), then the pairing code. Already online devices skip to the code. */
+    private fun addDevice() {
+        AlertDialog.Builder(this).setTitle("Thêm thiết bị")
+            .setMessage("Thiết bị mới cần được cài Wi-Fi qua Bluetooth trước, sau đó nhập mã ghép nối.")
+            .setPositiveButton("Cài Wi-Fi") { _, _ -> openWifiSetup() }
+            .setNeutralButton("Đã có Wi-Fi") { _, _ -> registerDevice() }
+            .setNegativeButton("Để sau", null).show()
+    }
     private fun registerDevice() {
         val s = scope ?: return
         val form = column().apply { setPadding(dp(24), dp(12), dp(24), dp(16)) }
@@ -672,7 +686,7 @@ class IotActivity : AppCompatActivity() {
                     dialog.dismiss(); device = null; selectedNodeId = null
                     startScreen()
                     AlertDialog.Builder(this@IotActivity).setTitle("Đã thêm ${result.getString("name")}")
-                        .setMessage("Thiết bị đã thuộc vườn. Bật nguồn và kết nối Wi-Fi, sau đó chọn đầu tưới để gắn với cây. Bơm vẫn khóa.")
+                        .setMessage("Thiết bị đã thuộc vườn. Giữ thiết bị bật nguồn trong vùng Wi-Fi đã cài, sau đó chọn đầu tưới để gắn với cây. Bơm vẫn khóa.")
                         .setPositiveButton("Chọn đầu tưới", null).show()
                 } catch (e: CancellationException) { throw e }
                 catch (e: Exception) { status.text = error(e) }
