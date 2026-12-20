@@ -61,7 +61,12 @@ data class CareSchedule(
     val note: String = "",
     val active: Boolean = true,
     val sourceDiagnosisId: String? = null,
-    val occurrences: Int = 0
+    val occurrences: Int = 0,
+    val autoWatering: Boolean = false,
+    val timeZone: String = "Asia/Ho_Chi_Minh",
+    val lastAutoStatus: String = "",
+    val lastAutoMessage: String = "",
+    val lastAutoAttemptAtMs: Long = 0
 ) : Serializable {
     /** Suy ra từ nhật ký (careLogs) khi tải – không lưu. */
     @get:Exclude @set:Exclude var completedCount: Int = 0

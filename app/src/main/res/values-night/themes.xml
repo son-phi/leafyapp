@@ -1,16 +1,37 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <!-- Base application theme. -->
-    <style name="Theme.LeafyApp" parent="Theme.Material3.DayNight">
-        <!-- Primary brand color. -->
-        <item name="colorPrimary">@color/purple_200</item>
-        <item name="colorPrimaryVariant">@color/purple_700</item>
-        <item name="colorOnPrimary">@color/black</item>
-        <!-- Secondary brand color. -->
-        <item name="colorSecondary">@color/teal_200</item>
-        <item name="colorSecondaryVariant">@color/teal_200</item>
-        <item name="colorOnSecondary">@color/black</item>
-        <!-- Status bar color. -->
-        <item name="android:statusBarColor">?attr/colorPrimaryVariant</item>
-        <!-- Customize your theme here. -->
+    <!--
+        Khi máy bật chế độ tối, Leafy vẫn giữ giao diện sáng (layout dùng màu sáng cố định
+        trong colors_leafy.xml). Đồng bộ với values/themes.xml: không ActionBar, fullscreen,
+        nhưng dùng màu Leafy thay cho tím mặc định và parent Light để dialog/menu không bị nền tối.
+    -->
+    <style name="Theme.LeafyApp" parent="Theme.Material3.Light.NoActionBar">
+        <!-- Ẩn Title Bar / App Bar -->
+        <item name="android:windowNoTitle">true</item>
+        <item name="windowNoTitle">true</item>
+
+        <!-- Fullscreen không status bar (giống theme sáng) -->
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+
+        <!-- Màu Leafy -->
+        <item name="colorPrimary">@color/leafy_primary</item>
+        <item name="colorOnPrimary">@android:color/white</item>
+        <item name="colorPrimaryContainer">@color/leafy_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/leafy_primary_dark</item>
+        <item name="colorSecondary">@color/leafy_primary</item>
+        <item name="colorOnSecondary">@android:color/white</item>
+        <item name="colorSecondaryContainer">@color/leafy_primary_container</item>
+        <item name="colorOnSecondaryContainer">@color/leafy_primary_dark</item>
+        <item name="colorSurface">@color/leafy_surface</item>
+        <item name="colorOnSurface">@color/leafy_text</item>
+        <item name="colorOnSurfaceVariant">@color/leafy_text_secondary</item>
+        <item name="colorError">@color/leafy_danger</item>
+        <item name="colorAccent">@color/leafy_primary</item>
+        <item name="android:colorAccent">@color/leafy_primary</item>
+        <item name="android:colorBackground">@color/leafy_background</item>
+        <item name="android:textColorPrimary">@color/leafy_text</item>
+        <item name="android:textColorSecondary">@color/leafy_text_secondary</item>
+        <item name="android:navigationBarColor">@color/leafy_surface</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">true</item>
     </style>
 </resources>

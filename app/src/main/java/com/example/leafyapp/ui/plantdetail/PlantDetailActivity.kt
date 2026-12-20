@@ -72,6 +72,9 @@ class PlantDetailActivity : AppCompatActivity() {
         val plantId = intent.getStringExtra(EXTRA_PLANT_ID) ?: run { finish(); return }
 
         binding.btnBack.setOnClickListener { finish() }
+        binding.btnIotWater.setOnClickListener {
+            com.example.leafyapp.ui.iot.IotActivity.forPlant(this, plantId, binding.tvName.text.toString())
+        }
         binding.btnMore.setOnClickListener { showPlantMenu(it) }
         binding.btnHealthCheck.setOnClickListener { DiagnoseActivity.start(this, plantId) }
         binding.btnAskAssistant.setOnClickListener {
@@ -208,6 +211,9 @@ class PlantDetailActivity : AppCompatActivity() {
         c.addView(MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
             text = getString(R.string.pd_add_schedule)
             layoutParams = lp(top = 16)
+            val green = android.content.res.ColorStateList.valueOf(getColor(R.color.leafy_primary))
+            setTextColor(green); strokeColor = green; iconTint = green
+            isAllCaps = false
             setOnClickListener { editSchedule(null) }
         })
         if (d.activeTreatment.isNotEmpty()) {
@@ -240,11 +246,13 @@ class PlantDetailActivity : AppCompatActivity() {
             else -> getString(R.string.pd_repeat_every, s.repeatIntervalDays)
         }
         v.findViewById<TextView>(R.id.tvNote).apply {
-            text = s.note; visibility = if (s.note.isBlank() || compact) View.GONE else View.VISIBLE
+            text = listOf(s.note, s.lastAutoMessage).filter { it.isNotBlank() }.joinToString("\n")
+            visibility = if (text.isBlank() || compact) View.GONE else View.VISIBLE
         }
         if (s.kind == CareSchedule.KIND_TREATMENT) v.background = ContextCompat.getDrawable(this, R.drawable.bg_leafy_card_treatment)
         v.findViewById<MaterialButton>(R.id.btnDone).apply {
             visibility = if (paused) View.GONE else View.VISIBLE
+            isEnabled = s.lastAutoStatus !in listOf("QUEUED", "RUNNING")
             setOnClickListener { isEnabled = false; viewModel.complete(s) }
         }
         v.findViewById<View>(R.id.btnTaskMenu).setOnClickListener { anchor -> taskMenu(anchor, s, paused) }
@@ -296,6 +304,9 @@ class PlantDetailActivity : AppCompatActivity() {
         b.etTitle.setText(s?.title.orEmpty())
         b.etInterval.setText((s?.repeatIntervalDays ?: 7).toString())
         b.etNote.setText(s?.note.orEmpty())
+        b.switchAutoWatering.isChecked = s?.autoWatering == true
+        b.switchAutoWatering.visibility = if (asLog) View.GONE else View.VISIBLE
+        b.autoWateringHelp.visibility = if (asLog) View.GONE else View.VISIBLE
         b.rowInterval.visibility = View.VISIBLE
         b.tilInterval.visibility = if (asLog) View.GONE else View.VISIBLE
 
@@ -306,6 +317,9 @@ class PlantDetailActivity : AppCompatActivity() {
         refresh()
         b.spType.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
             override fun onItemSelected(p: android.widget.AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                val allow = !asLog && types[pos] == CareTaskType.WATERING
+                b.switchAutoWatering.visibility = if (allow) View.VISIBLE else View.GONE
+                b.autoWateringHelp.visibility = if (allow) View.VISIBLE else View.GONE
                 if (b.etTitle.text.isNullOrBlank() || types.any { b.etTitle.text.toString() == defaultTitle(it) })
                     b.etTitle.setText(defaultTitle(types[pos]))
             }
@@ -321,7 +335,7 @@ class PlantDetailActivity : AppCompatActivity() {
                 if (asLog) datePicker.maxDate = System.currentTimeMillis() else datePicker.minDate = System.currentTimeMillis() - 1000
             }.show()
         }
-        val dialog = MaterialAlertDialogBuilder(this)
+        val dialog = MaterialAlertDialogBuilder(this, R.style.ThemeOverlay_Leafy_Dialog_Form)
             .setTitle(when { asLog -> R.string.pd_log_title; s == null -> R.string.pd_dialog_add; else -> R.string.pd_dialog_edit })
             .setView(b.root)
             .setNegativeButton(R.string.common_cancel, null)
@@ -339,7 +353,8 @@ class PlantDetailActivity : AppCompatActivity() {
             } else {
                 val interval = b.etInterval.text.toString().toIntOrNull()
                 if (interval == null || interval !in 1..365) { b.tilInterval.error = getString(R.string.pd_invalid_interval); return@setOnClickListener }
-                viewModel.saveSchedule(s?.id, type, title, interval, time, cal.time, note)
+                viewModel.saveSchedule(s?.id, type, title, interval, time, cal.time, note,
+                    b.switchAutoWatering.isChecked && type == CareTaskType.WATERING)
             }
             dialog.dismiss()
         }

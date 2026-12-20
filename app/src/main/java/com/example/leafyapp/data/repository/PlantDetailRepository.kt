@@ -58,15 +58,21 @@ object PlantDetailRepository {
      */
     suspend fun complete(plantId: String, s: CareSchedule, at: Long = System.currentTimeMillis(), note: String = "") {
         val plant = plantRef(plantId)
-        val batch = db.batch()
-        batch.set(plant.collection("careLogs").document(), hashMapOf(
-            "plantId" to plantId, "careScheduleId" to s.id, "taskType" to s.taskType, "title" to s.title,
-            "performedAt" to Timestamp(Date(at)), "note" to note))
-        val update = mutableMapOf<String, Any?>(
-            "nextDueAt" to Timestamp(GardenRepository.nextDueAfter(at, s.repeatIntervalDays, s.timeOfDay)))
-        if (s.kind == CareSchedule.KIND_TREATMENT && s.occurrences in 1..(s.completedCount + 1)) update["active"] = false
-        batch.update(plant.collection("careSchedules").document(s.id), update)
-        batch.commit().await()
+        val scheduleRef = plant.collection("careSchedules").document(s.id)
+        val logRef = plant.collection("careLogs").document()
+        db.runTransaction { tx ->
+            val current = tx.get(scheduleRef).toObject(CareSchedule::class.java)
+                ?: throw RepositoryError("Lịch chăm sóc không còn tồn tại.")
+            if (current.lastAutoStatus in listOf("QUEUED", "RUNNING"))
+                throw RepositoryError("Thiết bị đang xử lý lịch tưới. Vui lòng chờ kết quả.")
+            tx.set(logRef, hashMapOf(
+                "plantId" to plantId, "careScheduleId" to s.id, "taskType" to current.taskType, "title" to current.title,
+                "performedAt" to Timestamp(Date(at)), "note" to note))
+            val update = mutableMapOf<String, Any?>(
+                "nextDueAt" to Timestamp(GardenRepository.nextDueAfter(at, current.repeatIntervalDays, current.timeOfDay)))
+            if (current.kind == CareSchedule.KIND_TREATMENT && current.occurrences in 1..(s.completedCount + 1)) update["active"] = false
+            tx.update(scheduleRef, update)
+        }.await()
     }
 
     /** Ghi nhật ký một việc làm ngoài lịch (careScheduleId = null). */
@@ -78,19 +84,23 @@ object PlantDetailRepository {
 
     /** Thêm hoặc sửa một lịch chăm sóc định kỳ do người dùng đặt (giờ nhắc nằm trong startAt). */
     suspend fun saveSchedule(plantId: String, id: String?, type: CareTaskType, title: String, intervalDays: Int,
-                             timeOfDay: String, firstDue: Date, note: String): String {
+                             timeOfDay: String, firstDue: Date, note: String, autoWatering: Boolean = false): String {
         val col = plantRef(plantId).collection("careSchedules")
         val due = Timestamp(PlantRepository.withTime(firstDue, timeOfDay))
         return if (id == null) {
             val ref = col.document()
             ref.set(hashMapOf(
                 "plantId" to plantId, "taskType" to type.name, "title" to title, "startAt" to due,
-                "repeatIntervalDays" to intervalDays, "nextDueAt" to due, "note" to note, "active" to true)).await()
+                "repeatIntervalDays" to intervalDays, "nextDueAt" to due, "note" to note, "active" to true,
+                "autoWatering" to (autoWatering && type == CareTaskType.WATERING),
+                "timeZone" to java.util.TimeZone.getDefault().id)).await()
             ref.id
         } else {
             col.document(id).update(mapOf(
                 "taskType" to type.name, "title" to title, "repeatIntervalDays" to intervalDays,
-                "startAt" to due, "nextDueAt" to due, "note" to note)).await()
+                "startAt" to due, "nextDueAt" to due, "note" to note,
+                "autoWatering" to (autoWatering && type == CareTaskType.WATERING),
+                "timeZone" to java.util.TimeZone.getDefault().id)).await()
             id
         }
     }
@@ -108,13 +118,15 @@ object PlantDetailRepository {
     }
 
     /** Xóa cây và toàn bộ lịch, nhật ký, chẩn đoán của cây. */
-    suspend fun deletePlant(plantId: String) {
+    suspend fun deletePlant(plantId: String, api: com.example.leafyapp.data.iot.IotApi) {
         val plant = plantRef(plantId)
+        val uid = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid ?: error("Hãy đăng nhập lại")
+        api.request("/plants/${android.net.Uri.encode(plantId)}?scope=PERSONAL&scopeId=${android.net.Uri.encode(uid)}&plantCollection=V2", "DELETE")
         for (sub in listOf("careSchedules", "careLogs", "diagnoses")) {
             plant.collection(sub).get().await().documents.chunked(400).forEach { chunk ->
                 db.batch().apply { chunk.forEach { delete(it.reference) } }.commit().await()
             }
         }
-        plant.delete().await()
+        // Root deletion is handled by the backend before child cleanup.
     }
 }

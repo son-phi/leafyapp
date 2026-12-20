@@ -22,6 +22,9 @@ object ErrorMapper {
         Log.e(TAG, "$action thất bại", e)
         val msg = when (e) {
             is RepositoryError -> return e
+            is com.example.leafyapp.data.iot.IotError -> if (e.code == "PLANT_LINKED")
+                "Cây đang gắn đầu tưới. Mở Tưới bằng thiết bị → Ngắt liên kết; Leafy sẽ dừng và khóa bơm trước khi tháo. Sau đó bạn có thể xóa cây."
+                else "Không thể hoàn tất yêu cầu thiết bị. Kiểm tra kết nối rồi thử lại."
             is TimeoutCancellationException ->
                 "Chưa nhận được xác nhận từ máy chủ. Kiểm tra kết nối mạng rồi thử lại."
             is FirebaseFirestoreException -> when (e.code) {

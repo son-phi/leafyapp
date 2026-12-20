@@ -76,6 +76,10 @@ class HomeFragment : Fragment() {
             val intent = Intent(requireContext(), com.example.leafyapp.ui.tools.WateringCalculatorActivity::class.java)
             startActivity(intent)
         }
+        binding.sectionTools.btnToolIot.setOnClickListener {
+            val intent = Intent(requireContext(), com.example.leafyapp.ui.iot.IotActivity::class.java)
+            startActivity(intent)
+        }
 
         // Observer Weather cho Header
         viewModel.weatherData.observe(viewLifecycleOwner) { weather ->

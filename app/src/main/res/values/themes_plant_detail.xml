@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!--
+        Theme sáng riêng cho màn chi tiết cây: không ActionBar (bỏ thanh "Leafy" thừa,
+        kể cả khi máy bật chế độ tối), status bar xanh đậm của Leafy, dialog nền sáng.
+    -->
+    <style name="Theme.Leafy.PlantDetail" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">@color/leafy_primary</item>
+        <item name="colorOnPrimary">@android:color/white</item>
+        <item name="colorPrimaryContainer">@color/leafy_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/leafy_primary_dark</item>
+        <item name="colorSecondary">@color/leafy_primary</item>
+        <item name="colorOnSecondary">@android:color/white</item>
+        <item name="colorSecondaryContainer">@color/leafy_primary_container</item>
+        <item name="colorOnSecondaryContainer">@color/leafy_primary_dark</item>
+        <item name="colorSurface">@color/leafy_surface</item>
+        <item name="colorOnSurface">@color/leafy_text</item>
+        <item name="colorOnSurfaceVariant">@color/leafy_text_secondary</item>
+        <item name="colorOutline">@color/leafy_outline_strong</item>
+        <item name="colorError">@color/leafy_danger</item>
+        <item name="colorAccent">@color/leafy_primary</item>
+        <item name="android:colorAccent">@color/leafy_primary</item>
+        <item name="android:colorBackground">@color/leafy_background</item>
+        <item name="android:textColorPrimary">@color/leafy_text</item>
+        <item name="android:textColorSecondary">@color/leafy_text_secondary</item>
+        <item name="android:statusBarColor">@color/leafy_primary_dark</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:navigationBarColor">@color/leafy_surface</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="o_mr1">true</item>
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Leafy.Dialog</item>
+    </style>
+
+    <!-- Dialog chung của màn: nền trắng bo góc, nút chữ xanh. -->
+    <style name="ThemeOverlay.Leafy.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorPrimary">@color/leafy_primary</item>
+        <item name="colorSecondary">@color/leafy_primary</item>
+        <item name="colorAccent">@color/leafy_primary</item>
+        <item name="colorSurface">@color/leafy_surface</item>
+        <item name="colorSurfaceContainerHigh">@color/leafy_surface</item>
+        <item name="colorOnSurface">@color/leafy_text</item>
+        <item name="colorOnSurfaceVariant">@color/leafy_text_secondary</item>
+        <item name="colorOutline">@color/leafy_outline_strong</item>
+        <item name="buttonBarPositiveButtonStyle">@style/Leafy.DialogButton.Text</item>
+        <item name="buttonBarNegativeButtonStyle">@style/Leafy.DialogButton.Cancel</item>
+        <item name="buttonBarNeutralButtonStyle">@style/Leafy.DialogButton.Cancel</item>
+    </style>
+
+    <!-- Dialog biểu mẫu (thêm/sửa lịch): nút Lưu dạng filled xanh. -->
+    <style name="ThemeOverlay.Leafy.Dialog.Form">
+        <item name="buttonBarPositiveButtonStyle">@style/Leafy.DialogButton.Filled</item>
+    </style>
+
+    <style name="Leafy.DialogButton.Text" parent="Widget.Material3.Button.TextButton.Dialog">
+        <item name="android:textColor">@color/leafy_primary</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+
+    <style name="Leafy.DialogButton.Cancel" parent="Widget.Material3.Button.TextButton.Dialog">
+        <item name="android:textColor">@color/leafy_text_secondary</item>
+        <item name="android:textAllCaps">false</item>
+    </style>
+
+    <style name="Leafy.DialogButton.Filled" parent="Widget.Material3.Button">
+        <item name="backgroundTint">@color/leafy_primary</item>
+        <item name="android:textColor">@android:color/white</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:minWidth">96dp</item>
+        <item name="android:layout_marginStart">8dp</item>
+    </style>
+
+    <!-- Ô nhập trong dialog lịch: viền xanh khi focus, bo góc. -->
+    <style name="Leafy.TextField" parent="Widget.Material3.TextInputLayout.OutlinedBox">
+        <item name="boxStrokeColor">@color/leafy_primary</item>
+        <item name="hintTextColor">@color/leafy_primary</item>
+        <item name="boxCornerRadiusTopStart">12dp</item>
+        <item name="boxCornerRadiusTopEnd">12dp</item>
+        <item name="boxCornerRadiusBottomStart">12dp</item>
+        <item name="boxCornerRadiusBottomEnd">12dp</item>
+    </style>
+</resources>
