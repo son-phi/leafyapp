@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="care_auto_watering">Tự tưới bằng thiết bị theo lịch</string>
+    <string name="care_auto_watering_help">Dành cho cây chuẩn của đầu tưới trong vườn cá nhân. Chọn chế độ thủ công và cho phép tưới trong thiết lập đầu tưới. Mỗi lần dùng thời lượng mặc định của đầu tưới. Mất kết nối sẽ bỏ lượt, không tưới bù.</string>
+    <string name="care_auto_watering_invalid">Chỉ bật tự tưới cho công việc tưới nước của cây trong vườn cá nhân.</string>
+</resources>

@@ -7,6 +7,8 @@ import android.text.InputType
 import android.widget.*
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.activity.addCallback
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import com.example.leafyapp.R
 import com.example.leafyapp.BuildConfig
@@ -50,6 +52,38 @@ class IotActivity : AppCompatActivity() {
     private var selectedNodeId: String? = null
     private var loading = true
     private var transferring = false
+    private var lastPickerSignature: String? = null
+    private var hasPickerCache = false
+    private fun scopeKey(s: JSONObject) = "${s.optString("scope")}:${s.optString("scopeId")}"
+    private fun rememberPicker() {
+        val s = scope ?: return
+        val list = org.json.JSONArray()
+        choices.forEach { (d, n) -> list.put(JSONObject().put("device", d).put("node", n)) }
+        IotPickerCache.save(IotPickerCache.Entry(uid, scopeKey(s), s.toString(), list.toString(),
+            JSONObject(plantNames).toString(), deviceCount))
+        hasPickerCache = true
+    }
+    private fun restorePicker() {
+        if (targetPlant != null || device != null) return
+        val saved = IotPickerCache.read(uid, scope?.let { scopeKey(it) }) ?: return
+        try {
+            scope = JSONObject(saved.scopeJson)
+            val list = org.json.JSONArray(saved.choicesJson)
+            choices = (0 until list.length()).map { index ->
+                list.getJSONObject(index).let { it.getJSONObject("device") to it.getJSONObject("node") }
+            }
+            val names = JSONObject(saved.namesJson)
+            plantNames = names.keys().asSequence().associateWith { names.getString(it) }
+            deviceCount = saved.deviceCount; hasPickerCache = true; loading = false
+            notice.text = scope!!.optString("name")
+            render()
+        } catch (_: Exception) { IotPickerCache.clear(); hasPickerCache = false }
+    }
+    private fun deviceLabel(d: JSONObject): String {
+        val name = d.optString("name")
+        return if (name.isBlank() || name.count { it == '?' } >= 2)
+            "Thiết bị ESP32 · ${d.optString("deviceId").takeLast(6)}" else name
+    }
 
     private lateinit var api: IotApi
     private lateinit var root: LinearLayout
@@ -92,7 +126,7 @@ class IotActivity : AppCompatActivity() {
         root.addView(toolbar)
         val back = TextView(this).apply {
             text = "‹"; textSize = 32f; gravity = android.view.Gravity.CENTER; contentDescription = "Trở về"
-            setTextColor(color(R.color.leafy_primary)); setOnClickListener { finish() }
+            setTextColor(color(R.color.leafy_primary)); setOnClickListener { navigateBack() }
         }
         toolbar.addView(back, LinearLayout.LayoutParams(dp(48), dp(48)))
         heading = TextView(this).apply { text = "Tưới cây"; textSize = 22f; setTypeface(typeface, android.graphics.Typeface.BOLD); setTextColor(color(R.color.leafy_text)) }
@@ -104,10 +138,24 @@ class IotActivity : AppCompatActivity() {
         toolbar.addView(more, LinearLayout.LayoutParams(dp(48), dp(48)))
         label(root, intent.getStringExtra("plantName") ?: "Thiết bị trong vườn", 15f).setTextColor(color(R.color.leafy_text_secondary))
         notice = label(root, "Đang tải thiết bị…", 14f)
+        notice.doAfterTextChanged { notice.visibility = if (it.isNullOrBlank()) android.view.View.GONE else android.view.View.VISIBLE }
         cards = column(); root.addView(cards)
+        restorePicker()
+        onBackPressedDispatcher.addCallback(this) { navigateBack() }
 
     }
-    override fun onStart() { super.onStart(); startScreen() }
+    override fun onStart() { super.onStart(); startScreen(background = hasPickerCache && device == null) }
+    private fun navigateBack() {
+        if (targetPlant == null && selectedNodeId != null) {
+            screenJob?.cancel()
+            device = null; selectedNodeId = null; nodes = emptyList(); snapshot = null
+            loading = false; lastPickerSignature = null
+            restorePicker()
+            notice.text = scope?.optString("name").orEmpty()
+            render()
+            startScreen(background = hasPickerCache)
+        } else finish()
+    }
     override fun onStop() { screenJob?.cancel(); snapshot = null; super.onStop() }
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("iotScope", scope?.toString()); outState.putString("iotDevice", device?.toString())
@@ -133,9 +181,13 @@ class IotActivity : AppCompatActivity() {
     }
     private fun error(e: Exception): String = when ((e as? IotError)?.code) {
         "UNAUTHENTICATED" -> "Phiên đăng nhập không hợp lệ. Hãy đăng nhập lại."
+        "AUTH_TIMEOUT" -> "Đăng nhập phản hồi quá lâu. Kiểm tra mạng rồi bấm Thử tải lại."
         "DEV_NOT_CONFIGURED" -> "Bản dev chưa có địa chỉ máy chủ IoT. Cần cấu hình backend dev trước khi sử dụng."
         "WRONG_DEV_PROJECT" -> "Bản dev đang dùng sai dự án Firebase. Kiểm tra cấu hình bản cài đặt."
         "NOT_FOUND" -> "Không tìm thấy dữ liệu hoặc bạn không có quyền truy cập."
+            "LIFECYCLE_NOT_ENABLED" -> "Máy chủ chưa bật chức năng gỡ thiết bị. Vui lòng thử lại sau khi cập nhật backend."
+            "DEVICE_OPERATION_PENDING" -> "Thiết bị đang được gỡ hoặc ngừng sử dụng. Hãy kiểm tra yêu cầu đang chờ."
+            "DEVICE_RESYNC_REQUIRED" -> "ESP32 đã được gỡ khi ngoại tuyến. Bật thiết bị và kết nối Wi-Fi để đồng bộ khóa tưới, rồi nhập lại mã ghép nối."
         "NODE_OFFLINE" -> "Thiết bị offline hoặc dữ liệu đã cũ."
         "CONFIG_OUT_OF_SYNC", "VERSION_CONFLICT" -> "Cấu hình chưa đồng bộ hoặc đã thay đổi. Hãy làm mới."
         "PLANT_LINKED", "ALREADY_LINKED" -> "Cây đang gắn với đầu tưới. Mở cây để dừng và tháo đầu tưới trước."
@@ -181,18 +233,26 @@ class IotActivity : AppCompatActivity() {
             device = all[index]; startScreen()
         }.show()
     }
-    private fun startScreen() {
-        screenJob?.cancel(); snapshot = null; loading = true
-        nodes = emptyList(); choices = emptyList(); cards.removeAllViews()
-        notice.text = "Đang tải thiết bị…"
+    private fun startScreen(background: Boolean = false) {
+        screenJob?.cancel()
+        if (!background) {
+            snapshot = null; loading = true; lastPickerSignature = null
+            nodes = emptyList(); choices = emptyList(); cards.removeAllViews()
+            notice.text = "Đang tải thiết bị…"
+        }
         screenJob = lifecycleScope.launch {
             try {
-                if (uid.isEmpty()) { notice.text = "Hãy đăng nhập để sử dụng thiết bị."; loading = false; return@launch }
+                if (uid.isEmpty()) { IotPickerCache.clear(); hasPickerCache = false; cards.removeAllViews(); choices = emptyList(); notice.text = "Hãy đăng nhập để sử dụng thiết bị."; loading = false; return@launch }
+                if (background && device != null && selectedNodeId != null && nodes.isNotEmpty()) {
+                    pollSelectedDevice(); return@launch
+                }
                 val scopes = api.request("/scopes").getJSONArray("items")
                 val accessible = (0 until scopes.length()).map { scopes.getJSONObject(it) }
                 if (targetPlant != null) scope = targetPlant
                 scope = accessible.firstOrNull { it.optString("scopeId") == scope?.optString("scopeId") && it.optString("scope") == scope?.optString("scope") } ?: accessible.firstOrNull()
                 if (scope == null || (targetPlant != null && (scope!!.optString("scopeId") != targetPlant!!.optString("scopeId") || scope!!.optString("scope") != targetPlant!!.optString("scope")))) {
+                    cards.removeAllViews(); choices = emptyList()
+                    IotPickerCache.clear(); hasPickerCache = false
                     notice.text = "Bạn không có quyền truy cập vườn này."; loading = false; return@launch
                 }
                 val s = scope!!
@@ -203,9 +263,11 @@ class IotActivity : AppCompatActivity() {
                     val list = api.request("/devices/${d.getString("deviceId")}/nodes").getJSONArray("items")
                     for (i in 0 until list.length()) candidates.add(d to list.getJSONObject(i))
                 }
-                choices = candidates
-                plantNames = pages("/plants?scope=${s.getString("scope")}&scopeId=${enc(s.getString("scopeId"))}")
+                val refreshedPlantNames = pages("/plants?scope=${s.getString("scope")}&scopeId=${enc(s.getString("scopeId"))}")
                     .associate { plantKey(it) to it.optString("nickname").ifBlank { "Cây của bạn" } }
+                choices = candidates
+                plantNames = refreshedPlantNames
+                rememberPicker()
                 val selected = if (targetPlant != null) choices.firstOrNull { nodeMatchesPlant(it.second) }
                     else choices.firstOrNull { it.first.optString("deviceId") == device?.optString("deviceId") && it.second.optString("nodeId") == selectedNodeId }
                 loading = false
@@ -214,32 +276,55 @@ class IotActivity : AppCompatActivity() {
                     notice.text = s.getString("name")
                     render()
                     delay(8000)
-                    if (device == null && !busy && !transferring) startScreen()
+                    while (isActive && (busy || transferring)) delay(500)
+                    if (device == null) startScreen(background = true)
                     return@launch
                 }
                 device = selected.first; selectedNodeId = selected.second.getString("nodeId")
-                val selectedDeviceId = device!!.getString("deviceId")
-                notice.text = "Đang cập nhật trạng thái…"
-                launch {
-                    IotRealtime(api, getString(R.string.iot_database_url)).watch(selectedDeviceId, {
-                        snapshot = it
-                        if (it != null && notice.text == "Đang cập nhật trạng thái…") notice.text = ""
-                        render()
-                    }, { notice.text = it })
-                }
-                while (isActive) {
-                    val list = api.request("/devices/$selectedDeviceId/nodes").getJSONArray("items")
-                    val allNodes = (0 until list.length()).map { list.getJSONObject(it) }
-                    nodes = allNodes.filter { it.getString("nodeId") == selectedNodeId }
-                    if (targetPlant != null && nodes.none { nodeMatchesPlant(it) }) { startScreen(); return@launch }
-                    render()
-                    for (n in nodes) for (op in listOf("STOP", "CONFIG", "LINK", "START")) {
-                        if (pending(n, op) != null && recovered.add(pendingKey(n, op))) recover(n, op)
-                    }
-                    delay(8000)
-                }
+                nodes = listOf(selected.second)
+                pollSelectedDevice()
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { coroutineContext.cancelChildren(); loading = false; notice.text = error(e); snapshot = null }
+            catch (e: Exception) {
+                coroutineContext.cancelChildren(); loading = false; snapshot = null
+                if (background && device == null && hasPickerCache && (e as? IotError)?.code !in listOf("UNAUTHENTICATED", "NOT_FOUND")) {
+                    render()
+                    notice.text = "Kết nối gián đoạn. Dữ liệu có thể đã cũ."
+                    delay(8000)
+                    while (isActive && (busy || transferring)) delay(500)
+                    if (device == null) startScreen(background = true)
+                    return@launch
+                }
+                if ((e as? IotError)?.code in listOf("UNAUTHENTICATED", "NOT_FOUND")) {
+                    IotPickerCache.clear(); hasPickerCache = false
+                    choices = emptyList(); nodes = emptyList(); lastPickerSignature = null
+                }
+                render()
+                notice.text = error(e)
+                button(cards, "Thử tải lại") { startScreen() }
+            }
+        }
+    }
+    private suspend fun pollSelectedDevice() {
+        val selectedDeviceId = device!!.getString("deviceId")
+        notice.text = ""
+        render()
+        // Read through the authenticated API even if RTDB lease/listener is unavailable.
+        // Device timestamps remain authoritative: polling must never make old data fresh.
+        while (currentCoroutineContext().isActive) {
+            val list = api.request("/devices/$selectedDeviceId/nodes").getJSONArray("items")
+            val allNodes = (0 until list.length()).map { list.getJSONObject(it) }
+            nodes = allNodes.filter { it.getString("nodeId") == selectedNodeId }
+            if (targetPlant != null && nodes.none { nodeMatchesPlant(it) }) { startScreen(); return }
+            if (nodes.isEmpty()) throw IotError("NOT_FOUND", 404)
+            val current = api.request("/devices/$selectedDeviceId/nodes/$selectedNodeId/status")
+            snapshot = JSONObject().put("status", JSONObject().put("online", current.optBoolean("online")))
+                .put("nodes", JSONObject().put(selectedNodeId!!, current))
+            notice.text = ""
+            render()
+            for (n in nodes) for (op in listOf("STOP", "CONFIG", "LINK", "START")) {
+                if (pending(n, op) != null && recovered.add(pendingKey(n, op))) recover(n, op)
+            }
+            delay(8000)
         }
     }
     private fun surface(): LinearLayout = column().apply {
@@ -248,8 +333,17 @@ class IotActivity : AppCompatActivity() {
     }
     private fun render() {
         if (!::cards.isInitialized || loading) return
+        if (device == null || nodes.isEmpty()) {
+            val signature = choices.joinToString { (d, n) ->
+                val seen = n.optJSONObject("observedStatus")?.optLong("receivedAtMs") ?: 0L
+                d.toString() + n.toString() + (System.currentTimeMillis() - seen in 0..45000)
+            } + plantNames.toString() + scope.toString() + busy + transferring
+            if (signature == lastPickerSignature) return
+            lastPickerSignature = signature
+            cards.removeAllViews(); renderPicker(); return
+        }
+        lastPickerSignature = null
         cards.removeAllViews()
-        if (device == null || nodes.isEmpty()) { renderPicker(); return }
         heading.text = "Tưới cây"
         for (n in nodes) {
             val id = n.getString("nodeId")
@@ -268,7 +362,13 @@ class IotActivity : AppCompatActivity() {
             val pendingOps = listOf("START", "CONFIG", "STOP", "LINK").filter { pending(n, it) != null }
             val canStart = versionsMatch && fault == null && IotPolicy.canStart(online, age, cfg.getBoolean("enabled"), cfg.getString("wateringMode"), cfg.getInt("version"), snap?.optInt("appliedConfigVersion") ?: 0, state?.optString("phase").orEmpty(), pump, ref != null, busy || pendingOps.isNotEmpty())
             label(card, nodeName(n), 18f).setTypeface(null, android.graphics.Typeface.BOLD)
-            label(card, device!!.getString("name"), 13f).setTextColor(color(R.color.leafy_text_secondary))
+            label(card, deviceLabel(device!!), 13f).setTextColor(color(R.color.leafy_text_secondary))
+            if (n.optString("hardwareMode") == "DISABLED") {
+                label(card, "Chưa lắp phần cứng", 16f).setTypeface(null, android.graphics.Typeface.BOLD)
+                label(card, "Đầu tưới này đang vô hiệu hóa. Sau khi lắp cảm biến và bơm, người cài đặt cần cấu hình lại thiết bị.", 14f)
+                label(card, if (online) "Thiết bị đang kết nối" else "Chưa nhận được dữ liệu kết nối mới", 13f)
+                continue
+            }
             if (ref != null) label(card, "Tưới theo cây chuẩn: ${plantNames[plantKey(ref)] ?: "Cây đã chọn"}", 13f)
             val companionCount = n.optJSONArray("companionPlantRefs")?.length() ?: 0
             if (companionCount > 0) label(card, "$companionCount cây khác cùng theo dõi và nhận nước từ đầu tưới này.", 13f)
@@ -297,7 +397,9 @@ class IotActivity : AppCompatActivity() {
             label(card, IotPolicy.statusText(online, age, pump, fault != null, ref != null,
                 versionsMatch, pendingOps.isNotEmpty(), cfg.getBoolean("enabled"),
                 cfg.getString("wateringMode"), state?.optString("phase").orEmpty()), 14f)
-            if (scope?.optBoolean("canManage") == true && ref != null && !cfg.getBoolean("enabled") && versionsMatch && pendingOps.isEmpty())
+            if (scope?.optBoolean("canManage") == true && ref == null)
+                button(card, "Chọn cây chuẩn", !busy) { link(n) }
+            else if (scope?.optBoolean("canManage") == true && ref != null && !cfg.getBoolean("enabled") && versionsMatch && pendingOps.isEmpty())
                 button(card, "Thiết lập tưới", !busy) { configure(n) }
             else button(card, "Tưới ngay", canStart) { watering(n) }
             button(card, "Dừng và khóa tưới") { mutate(n, "STOP", JSONObject()) }
@@ -307,13 +409,43 @@ class IotActivity : AppCompatActivity() {
     }
     private fun renderPicker() {
         heading.text = if (targetPlant == null) "Tưới cây" else "Chọn đầu tưới"
-        label(cards, if (targetPlant != null) "Chọn một đầu tưới trong vườn để gắn với cây này." else "Chọn đầu tưới để tưới ngay hoặc dừng bơm. Không cần tìm cây trước.", 15f)
+        if (targetPlant != null) label(cards, "Chọn đầu tưới để chăm sóc cây này.", 15f)
+        else {
+            val overview = surface().apply {
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(Color.rgb(231, 242, 234)); cornerRadius = dp(24).toFloat()
+                }
+            }
+            label(overview, "Chăm cây, dễ dàng hơn", 22f).setTypeface(null, android.graphics.Typeface.BOLD)
+            label(overview, "$deviceCount thiết bị · ${choices.size} đầu tưới", 14f)
+            label(overview, "Chọn đầu tưới để xem trạng thái và điều khiển.", 13f)
+            if (scope?.optBoolean("canManage") == true)
+                button(overview, "+ Thêm thiết bị", !busy) { registerDevice() }
+        }
         if (choices.isEmpty()) {
             val empty = surface()
             label(empty, "Chưa có thiết bị tưới", 21f).setTypeface(null, android.graphics.Typeface.BOLD)
             label(empty, "Thêm thiết bị vào vườn, sau đó chọn đầu tưới để gắn với cây.", 14f)
         }
-        for ((d, n) in choices) {
+        var previousDevice: String? = null
+        for ((d, n) in choices.sortedBy { it.first.optString("deviceId") + ":" + it.second.optString("nodeId") }) {
+            if (previousDevice != d.optString("deviceId")) {
+                previousDevice = d.optString("deviceId")
+                val deviceNodes = choices.filter { it.first.optString("deviceId") == d.optString("deviceId") }.map { it.second }
+                val header = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+                    setPadding(dp(14), dp(12), dp(14), dp(12)); minimumHeight = dp(64)
+                    background = panelBackground(Color.rgb(231, 241, 231), 16)
+                    isClickable = true; isFocusable = true
+                    contentDescription = "Quản lý thiết bị ${deviceLabel(d)}, ${deviceNodes.size} đầu tưới"
+                }
+                cards.addView(header, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(24); bottomMargin = dp(4) })
+                val title = column(); header.addView(title, LinearLayout.LayoutParams(0, -2, 1f))
+                label(title, deviceLabel(d), 17f).setTypeface(null, android.graphics.Typeface.BOLD)
+                label(title, "Thiết bị ESP32 · ${deviceNodes.size} đầu tưới", 12f).setTextColor(color(R.color.leafy_text_secondary))
+                label(header, "Quản lý ›", 13f).setTextColor(color(R.color.leafy_primary))
+                header.setOnClickListener { if (!busy && !transferring) deviceOptions(d, deviceNodes.size) }
+            }
             val ref = n.optJSONObject("plantRef")
             val unavailable = ref != null && targetPlant != null && !matchesPlant(ref)
             val card = surface()
@@ -321,8 +453,8 @@ class IotActivity : AppCompatActivity() {
             card.addView(row)
             val text = column(); row.addView(text, LinearLayout.LayoutParams(0, -2, 1f))
             label(text, nodeName(n), 18f).setTypeface(null, android.graphics.Typeface.BOLD)
-            label(text, d.getString("name"), 13f).setTextColor(color(R.color.leafy_text_secondary))
-            label(text, if (ref == null) "Chưa gắn cây chuẩn" else "Cây chuẩn: ${plantNames[plantKey(ref)] ?: "Cây trong vườn"}", 13f)
+            label(text, if (ref == null) "Chưa chọn cây chăm sóc" else plantNames[plantKey(ref)] ?: "Cây trong vườn", 14f)
+                .setTextColor(color(R.color.leafy_text_secondary))
             val companions = n.optJSONArray("companionPlantRefs")
             if (companions != null && companions.length() > 0) label(text, "Cùng theo dõi: " +
                 (0 until companions.length()).joinToString(", ") { plantNames[plantKey(companions.getJSONObject(it))] ?: "Cây" }, 12f)
@@ -334,15 +466,25 @@ class IotActivity : AppCompatActivity() {
             val synced = observed?.optInt("appliedConfigVersion", -1) == config.getInt("version") &&
                 observed?.optInt("linkVersion", -1) == n.getInt("linkVersion")
             val fault = observed?.optString("faultCode")?.takeUnless { it.isBlank() || it == "null" }
-            label(text, IotPolicy.statusText(fresh, System.currentTimeMillis() - lastSeen, pump,
-                fault != null, ref != null, synced, false, config.getBoolean("enabled"),
-                config.getString("wateringMode"), observed?.optString("phase").orEmpty()), 13f)
+            val summary = IotPickerStatus.describe(n.optString("hardwareMode"), fresh, pump, fault != null,
+                ref != null, synced, config.getBoolean("enabled"), observed?.optString("phase").orEmpty())
+            label(text, summary.title, 12f).apply {
+                setTypeface(null, android.graphics.Typeface.BOLD)
+                setTextColor(if (summary.attention) Color.rgb(137, 80, 28) else color(R.color.leafy_primary))
+                setPadding(dp(12), dp(6), dp(12), dp(6))
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(if (summary.attention) Color.rgb(255, 244, 222) else Color.rgb(232, 244, 235))
+                    cornerRadius = dp(12).toFloat()
+                }
+                layoutParams = LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8); bottomMargin = dp(6) }
+            }
+            label(text, summary.description, 13f).setTextColor(color(R.color.leafy_text_secondary))
             if (ref != null && ref.optString("plantCollection", "LEGACY") == "LEGACY" && targetPlant?.optString("plantCollection") == "V2")
                 label(text, "Liên kết từ dữ liệu cũ · có thể chuyển sang cây này", 12f)
             label(row, if (unavailable) "Đổi ›" else "›", if (unavailable) 14f else 30f)
             card.alpha = 1f
             card.isClickable = true
-            card.contentDescription = nodeName(n) + ", " + d.getString("name") + if (unavailable) ", đã gắn cây khác" else ", chọn đầu tưới"
+            card.contentDescription = nodeName(n) + ", " + deviceLabel(d) + ", " + summary.title + if (unavailable) ", đã gắn cây khác" else ", xem chi tiết"
             card.setOnClickListener {
                 if (busy || transferring) return@setOnClickListener
                 if (unavailable) {
@@ -360,14 +502,17 @@ class IotActivity : AppCompatActivity() {
                     return@setOnClickListener
                 }
                 device = d; selectedNodeId = n.getString("nodeId")
-                if (targetPlant != null || ref == null) {
+                if (targetPlant != null) {
                     if (scope?.optBoolean("canManage") != true) { notice.text = "Nhờ chủ vườn gắn đầu tưới cho cây."; device = null; return@setOnClickListener }
                     link(n)
-                } else startScreen()
+                } else {
+                    nodes = listOf(n); snapshot = null; loading = false
+                    notice.text = ""; render(); startScreen(background = true)
+                }
             }
         }
-        if (scope?.optBoolean("canManage") == true) button(cards, "+ Thêm thiết bị vào vườn", !busy) { registerDevice() }
-        else label(cards, "Chỉ chủ vườn có thể thêm thiết bị hoặc gán cây.", 13f)
+        if (scope?.optBoolean("canManage") == true && targetPlant != null) button(cards, "+ Thêm thiết bị vào vườn", !busy) { registerDevice() }
+        else if (scope?.optBoolean("canManage") != true) label(cards, "Chỉ chủ vườn có thể thêm thiết bị hoặc gán cây.", 13f)
     }
     private fun screenMenu() {
         if (transferring || busy) { notice.text = "Đang xử lý yêu cầu, vui lòng chờ."; return }
@@ -386,7 +531,6 @@ class IotActivity : AppCompatActivity() {
             if (scope?.optBoolean("canManage") == true) {
                 if (n.optJSONObject("plantRef") == null) item("Chọn cây chuẩn cho đầu tưới") { link(n) }
                 if (BuildConfig.USE_DEV_BACKEND) item("Cây cùng theo dõi (ngưỡng theo cây chuẩn)") { manageCompanions(n) }
-                item("Khôi phục trạng thái dừng") { confirm("Dừng và đồng bộ?", "Khóa tưới và đồng bộ lại thiết bị. Bạn tự cho phép hoạt động sau khi hoàn tất.") { mutate(n, "STOP", JSONObject()) } }
                 item("Tháo / đổi đầu tưới") {
                     confirm("Tháo đầu tưới khỏi cây?", "Leafy sẽ dừng, chờ thiết bị xác nhận rồi tháo liên kết. Sau đó bạn chọn đầu tưới khác. Lịch sử vẫn được giữ.") {
                         val path = nodePath(n); mutate(n, "STOP", JSONObject()) { finishUnlink(n, path) }
@@ -394,13 +538,87 @@ class IotActivity : AppCompatActivity() {
                 }
             }
         }
-        if (scope?.optBoolean("canManage") == true) item("Thêm thiết bị vào vườn") { registerDevice() }
-        if (targetPlant == null) item("Chọn vườn") { chooseScope() }
         if (targetPlant == null) item("Chọn đầu tưới khác") { device = null; selectedNodeId = null; startScreen() }
-        item("Tính lượng nước tham khảo") { startActivity(android.content.Intent(this, com.example.leafyapp.ui.tools.WateringCalculatorActivity::class.java)) }
         item("Làm mới kết nối") { startScreen() }
         AlertDialog.Builder(this).setTitle("Tùy chọn").setItems(labels.toTypedArray()) { _, i -> actions[i]() }.setNegativeButton("Đóng", null).show()
     }
+    private fun deviceOptions(selected: JSONObject, nodeCount: Int) {
+        val id = selected.getString("deviceId")
+        val pendingRelease = prefs.contains("release:$uid:$id") ||
+            selected.optString("deviceOperationId").let { it.isNotBlank() && it != "null" }
+        val builder = AlertDialog.Builder(this)
+            .setTitle(deviceLabel(selected))
+            .setMessage("Thiết bị ESP32 · $nodeCount đầu tưới\nMã thiết bị: $id\n\nGỡ thiết bị sẽ đưa toàn bộ ESP32 và các đầu tưới của nó ra khỏi vườn. Lịch sử chăm sóc vẫn được giữ.")
+            .setNegativeButton("Đóng", null)
+        if (scope?.optBoolean("canManage") == true) {
+            builder.setPositiveButton(if (pendingRelease) "Kiểm tra yêu cầu gỡ" else "Gỡ khỏi vườn") { _, _ -> releaseDevice(selected) }
+        }
+        val dialog = builder.create()
+        dialog.setOnShowListener {
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE)?.setTextColor(Color.rgb(172, 44, 44))
+        }
+        dialog.show()
+    }
+
+    private fun releaseDevice(selected: JSONObject) {
+        val id = selected.getString("deviceId")
+        val storage = "release:$uid:$id"
+        var record = prefs.getString(storage, null)?.let { JSONObject(it) }
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Gỡ ${deviceLabel(selected)} khỏi vườn?")
+            .setMessage("Gỡ toàn bộ ESP32 và các đầu tưới khỏi vườn, giữ lại lịch sử.\n\nNếu ESP32 ngoại tuyến, hệ thống gỡ ngay mà không chờ board phản hồi. Việc này không tự dừng bơm đang mất mạng. Khi kết nối lại, thiết bị phải đồng bộ khóa tưới trước khi ghép lại.\n\nNếu đang trực tuyến, hệ thống gửi lệnh dừng và khóa trước khi gỡ.")
+            .setNegativeButton("Đóng", null)
+            .setPositiveButton(if (record == null) "Gỡ thiết bị" else "Kiểm tra / thử lại", null).create()
+        var polling: Job? = null
+        dialog.setOnDismissListener { polling?.cancel() }
+        dialog.setOnShowListener {
+            val submit = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            submit.setOnClickListener {
+                if (polling?.isActive == true) return@setOnClickListener
+                if (record == null) {
+                    record = JSONObject().put("key", UUID.randomUUID().toString())
+                    if (!prefs.edit().putString(storage, record.toString()).commit()) {
+                        dialog.setMessage("Không lưu được yêu cầu. Chưa gửi lệnh gỡ thiết bị.")
+                        return@setOnClickListener
+                    }
+                }
+                submit.isEnabled = false
+                dialog.setMessage("Đang gỡ thiết bị khỏi vườn…")
+                polling = lifecycleScope.launch {
+                    try {
+                        val result = api.request("/devices/$id/release", "POST", JSONObject(), record!!.getString("key"))
+                        val operationId = result.getString("operationId")
+                        record!!.put("operationId", operationId)
+                        prefs.edit().putString(storage, record.toString()).apply()
+                        repeat(20) {
+                            val current = api.request("/devices/$id/operations/$operationId")
+                            if (current.optString("state") == "COMPLETED") {
+                                prefs.edit().remove(storage).apply()
+                                IotPickerCache.clear(); hasPickerCache = false
+                                device = null; selectedNodeId = null; nodes = emptyList(); snapshot = null
+                                choices = emptyList(); lastPickerSignature = null
+                                dialog.setMessage(if (current.optString("releaseMode") == "OFFLINE")
+                                    "Đã gỡ thiết bị khỏi vườn, lịch sử được giữ. ESP32 đang ngoại tuyến nên chưa xác nhận bơm đã dừng. Khi kết nối lại, thiết bị sẽ đồng bộ khóa tưới trước khi cho ghép lại."
+                                    else "Đã gỡ thiết bị khỏi vườn. Lịch sử được giữ. Bạn có thể nhờ admin cấp mã ghép nối mới khi muốn thêm lại.")
+                                submit.visibility = android.view.View.GONE
+                                startScreen()
+                                return@launch
+                            }
+                            dialog.setMessage(if (current.optString("state") == "RETRY_REQUIRED")
+                                "Chưa hoàn tất yêu cầu. Kiểm tra kết nối ESP32 rồi chọn Kiểm tra / thử lại. Thiết bị vẫn bị khóa tưới."
+                                else "Đang chờ ESP32 xác nhận tất cả bơm đã dừng và khóa tưới. Giữ ESP32 bật và kết nối Wi-Fi. Bạn có thể đóng cửa sổ; máy chủ vẫn tiếp tục xử lý.")
+                            if (current.optString("state") == "RETRY_REQUIRED") return@launch
+                            delay(3000)
+                        }
+                    } catch (e: CancellationException) { throw e }
+                    catch (e: Exception) { dialog.setMessage(error(e) + "\nChưa xác nhận đã gỡ. Bạn có thể kiểm tra lại cùng yêu cầu.") }
+                    finally { submit.isEnabled = true; submit.text = "Kiểm tra / thử lại" }
+                }
+            }
+        }
+        dialog.show()
+    }
+
     private fun manageCompanions(n: JSONObject) = launchAction {
         val primary = n.optJSONObject("plantRef") ?: throw IotError("NOT_LINKED", 409)
         val current = api.request(nodePath(n) + "/companions")

@@ -47,7 +47,11 @@ data class CareTask(
     var lastCompletedDate: Long? = null,
 
     val gardenId: String? = null, // null = Cá nhân, ID = Family
-    val ownerId: String = ""      // Dùng để lọc thông báo và báo trễ
+    val ownerId: String = "",      // Dùng để lọc thông báo và báo trễ
+    val autoWatering: Boolean = false,
+    val lastAutoStatus: String = "",
+    val lastAutoMessage: String = "",
+    val lastAutoAttemptAtMs: Long = 0
 
 ) : Serializable {
     constructor() : this(

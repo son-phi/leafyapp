@@ -245,6 +245,10 @@ class GardenRepository {
                 nextDueDate = (s.nextDueAt ?: s.startAt)?.toDate()?.time ?: System.currentTimeMillis(),
                 isAutoReminder = s.active,
                 lastCompletedDate = s.lastDoneAt?.toDate()?.time,
+                autoWatering = s.autoWatering,
+                lastAutoStatus = s.lastAutoStatus,
+                lastAutoMessage = s.lastAutoMessage,
+                lastAutoAttemptAtMs = s.lastAutoAttemptAtMs,
                 gardenId = null,
                 ownerId = ""
             )
@@ -362,7 +366,9 @@ class GardenRepository {
             "repeatIntervalDays" to task.frequencyDays.coerceAtLeast(1),
             "startAt" to Timestamp(start),
             "nextDueAt" to Timestamp(java.util.Date(task.nextDueDate)),
-            "active" to task.isAutoReminder
+            "active" to task.isAutoReminder,
+            "autoWatering" to (task.autoWatering && task.type == TaskType.WATER),
+            "timeZone" to java.util.TimeZone.getDefault().id
         )).await()
     }
 
@@ -378,7 +384,7 @@ class GardenRepository {
             timeInMillis = task.startDate; set(java.util.Calendar.HOUR_OF_DAY, task.timeHour); set(java.util.Calendar.MINUTE, task.timeMinute)
         }.time
         PlantDetailRepository.saveSchedule(task.userPlantId, null, fromLegacyType(task.type), vietnameseTitle(task.type),
-            task.frequencyDays.coerceAtLeast(1), "%02d:%02d".format(task.timeHour, task.timeMinute), start, "")
+            task.frequencyDays.coerceAtLeast(1), "%02d:%02d".format(task.timeHour, task.timeMinute), start, "", task.autoWatering)
     }
 
     private fun vietnameseTitle(t: TaskType) = when (t) {

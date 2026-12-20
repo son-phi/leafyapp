@@ -111,6 +111,11 @@ class TaskGroupAdapter(
             }
             tvSub.setTextColor(androidx.core.content.ContextCompat.getColor(context,
                 if (overdueDays > 0 && isSameDay(selectedDateMillis, System.currentTimeMillis())) R.color.leafy_danger else R.color.leafy_text_secondary))
+            if (task.lastAutoAttemptAtMs > 0 && isSameDay(task.lastAutoAttemptAtMs, selectedDateMillis)) {
+                tvSub.text = "${tvSub.text}\n${task.lastAutoMessage}"
+            } else if (task.autoWatering) {
+                tvSub.text = "${tvSub.text} · tự tưới"
+            }
 
             // [SỬA LỖI Ở ĐÂY] Thêm nhánh OTHER và else
             val iconRes = when (task.type) {
@@ -161,6 +166,7 @@ class TaskGroupAdapter(
                 }
             }
 
+            if (task.lastAutoStatus in listOf("QUEUED", "RUNNING")) cbDone.isEnabled = false
             // --- LISTENER: CẬP NHẬT UI NGAY KHI TICK ---
             cbDone.setOnCheckedChangeListener { _, isChecked ->
                 if (isChecked) {

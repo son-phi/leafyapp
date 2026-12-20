@@ -13,8 +13,56 @@
         android:layout_marginBottom="12dp"
         android:text="@string/plant_tools"
         android:textStyle="bold"
-        android:textSize="20sp"
+        android:textSize="22sp"
+        android:textColor="#193D2A"
         android:textAppearance="@style/TextAppearance.Material3.TitleLarge" />
+
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/btn_tool_iot"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="12dp"
+        android:clickable="true"
+        android:focusable="true"
+        android:foreground="?attr/selectableItemBackground"
+        app:cardBackgroundColor="#E8F4ED"
+        app:cardCornerRadius="24dp"
+        app:cardElevation="0dp"
+        app:strokeColor="#CFE5D7"
+        app:strokeWidth="1dp">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="100dp"
+            android:padding="18dp"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                app:cardBackgroundColor="#FFFFFF"
+                app:cardCornerRadius="16dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="0dp">
+                <ImageView android:layout_width="28dp" android:layout_height="28dp"
+                    android:layout_gravity="center" android:src="@drawable/ic_water"
+                    app:tint="#187C4C" android:importantForAccessibility="no" />
+            </com.google.android.material.card.MaterialCardView>
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:layout_marginStart="14dp" android:layout_marginEnd="8dp"
+                android:orientation="vertical">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:text="@string/iot_watering_entry" android:textSize="19sp"
+                    android:textStyle="bold" android:textColor="#145F3B" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp" android:text="@string/iot_home_subtitle"
+                    android:textSize="13sp" android:textColor="#466451" />
+            </LinearLayout>
+            <TextView android:layout_width="24dp" android:layout_height="wrap_content"
+                android:text="›" android:textSize="30sp" android:textColor="#187C4C"
+                android:importantForAccessibility="no" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
 
     <androidx.gridlayout.widget.GridLayout
         android:id="@+id/grid_tools"
@@ -215,14 +263,4 @@
 
     </androidx.gridlayout.widget.GridLayout>
 
-    <com.google.android.material.button.MaterialButton
-        android:id="@+id/btn_tool_iot"
-        style="@style/Leafy.Button.Outlined"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="8dp"
-        android:layout_marginTop="8dp"
-        android:text="@string/iot_device_watering_entry"
-        app:icon="@drawable/ic_water"
-        app:iconGravity="textStart" />
 </LinearLayout>
