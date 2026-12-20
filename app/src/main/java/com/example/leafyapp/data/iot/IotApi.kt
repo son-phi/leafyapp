@@ -7,6 +7,7 @@ import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -28,7 +29,9 @@ class IotApi(context: Context) {
         if (BuildConfig.USE_DEV_BACKEND && FirebaseAuth.getInstance().app.options.projectId != "admin-leafyapp") throw IotError("WRONG_DEV_PROJECT", 403)
         val user = FirebaseAuth.getInstance().currentUser ?: throw IotError("UNAUTHENTICATED", 401)
         for (attempt in 0..1) {
-            val token = user.getIdToken(attempt == 1).await().token ?: throw IotError("UNAUTHENTICATED", 401)
+            val resultToken = withTimeoutOrNull(15000) { user.getIdToken(attempt == 1).await() }
+                ?: throw IotError("AUTH_TIMEOUT", 503)
+            val token = resultToken.token ?: throw IotError("UNAUTHENTICATED", 401)
             if (FirebaseAuth.getInstance().currentUser?.uid != user.uid) throw IotError("UNAUTHENTICATED", 401)
             val result = withContext(Dispatchers.IO) {
                 val builder = Request.Builder().url(base + path).header("Authorization", "Bearer $token")

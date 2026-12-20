@@ -96,8 +96,8 @@ class PlantDetailViewModel(app: Application) : AndroidViewModel(app) {
         PlantDetailRepository.deleteSchedule(plantId, s.id)
         CareReminderScheduler.cancel(getApplication(), s.id)
     }
-    fun saveSchedule(id: String?, type: CareTaskType, title: String, interval: Int, time: String, firstDue: Date, note: String) =
-        run("Lưu lịch chăm sóc", "Đã lưu lịch chăm sóc") { PlantDetailRepository.saveSchedule(plantId, id, type, title, interval, time, firstDue, note) }
+    fun saveSchedule(id: String?, type: CareTaskType, title: String, interval: Int, time: String, firstDue: Date, note: String, autoWatering: Boolean = false) =
+        run("Lưu lịch chăm sóc", "Đã lưu lịch chăm sóc") { PlantDetailRepository.saveSchedule(plantId, id, type, title, interval, time, firstDue, note, autoWatering) }
     fun addLog(type: CareTaskType, title: String, at: Long, note: String) =
         run("Ghi nhật ký", "Đã ghi vào nhật ký chăm sóc") { PlantDetailRepository.addLog(plantId, type, title, at, note) }
     fun rename(name: String) = run("Đổi tên cây") { PlantDetailRepository.rename(plantId, name) }
