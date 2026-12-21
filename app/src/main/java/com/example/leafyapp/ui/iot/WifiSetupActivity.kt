@@ -48,6 +48,11 @@ import org.greenrobot.eventbus.ThreadMode
  */
 @SuppressLint("MissingPermission") // Every BLE call runs only after hasBlePermissions().
 class WifiSetupActivity : AppCompatActivity() {
+    companion object {
+        /** true: adding a device (success leads to the pairing code); false: changing Wi-Fi only. */
+        const val EXTRA_NEW_DEVICE = "newDevice"
+    }
+    private val newDevice by lazy { intent.getBooleanExtra(EXTRA_NEW_DEVICE, true) }
     private enum class Step { INTRO, SCANNING, DEVICES, CONNECTING, NETWORKS, SENDING, DONE, FAILED }
 
     private lateinit var content: LinearLayout
@@ -149,8 +154,9 @@ class WifiSetupActivity : AppCompatActivity() {
                 val card = card()
                 title(card, "Thiết bị đã vào Wi-Fi")
                 text(card, "$deviceName đã kết nối “$ssid” và tự khởi động lại. Đèn tắt là bình thường.")
-                hint(card, "Nếu thiết bị chưa thuộc vườn, tiếp tục nhập mã ghép nối được cấp cùng thiết bị.")
-                action(content, "Tiếp tục", primary = true) { setResult(RESULT_OK); finish() }
+                if (newDevice) hint(card, "Tiếp theo, nhập mã ghép nối được cấp cùng thiết bị để thêm vào vườn.")
+                else hint(card, "Thiết bị sẽ tự kết nối lại máy chủ sau khi khởi động.")
+                action(content, if (newDevice) "Tiếp tục" else "Xong", primary = true) { setResult(RESULT_OK); finish() }
             }
             Step.FAILED -> {
                 val card = card()

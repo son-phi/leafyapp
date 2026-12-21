@@ -45,11 +45,16 @@ class IotActivity : AppCompatActivity() {
     }
     private fun nodeName(n: JSONObject) = "Đầu tưới ${n.getString("nodeId").removePrefix("node_")}" +
         if (n.optString("hardwareMode") == "SIMULATED") " · Mô phỏng" else ""
-    /** Wi-Fi setup over BLE; on success continue with the pairing-code registration. */
+    /** Wi-Fi setup over BLE; only the add-device flow continues with the pairing code. */
+    private var registerAfterWifi = false
     private val wifiSetup = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) {
-        if (it.resultCode == RESULT_OK && scope?.optBoolean("canManage") == true) registerDevice()
+        val register = registerAfterWifi; registerAfterWifi = false
+        if (it.resultCode == RESULT_OK && register && scope?.optBoolean("canManage") == true) registerDevice()
     }
-    private fun openWifiSetup() = wifiSetup.launch(android.content.Intent(this, WifiSetupActivity::class.java))
+    private fun openWifiSetup(thenRegister: Boolean) {
+        registerAfterWifi = thenRegister
+        wifiSetup.launch(android.content.Intent(this, WifiSetupActivity::class.java).putExtra(WifiSetupActivity.EXTRA_NEW_DEVICE, thenRegister))
+    }
     private val recovered = mutableSetOf<String>()
     private val expandedNodes = mutableSetOf<String>()
     private var deviceCount = 0
@@ -122,6 +127,7 @@ class IotActivity : AppCompatActivity() {
         scope = state?.getString("iotScope")?.let { JSONObject(it) }
         device = state?.getString("iotDevice")?.let { JSONObject(it) }
         selectedNodeId = state?.getString("iotNode")
+        registerAfterWifi = state?.getBoolean("registerAfterWifi") ?: false
         api = IotApi(this)
         root = column().apply { setPadding(dp(20), dp(16), dp(20), dp(24)); setBackgroundColor(color(R.color.leafy_background)) }
         window.statusBarColor = androidx.core.content.ContextCompat.getColor(this, R.color.leafy_primary)
@@ -165,6 +171,7 @@ class IotActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("iotScope", scope?.toString()); outState.putString("iotDevice", device?.toString())
         outState.putString("iotNode", selectedNodeId)
+        outState.putBoolean("registerAfterWifi", registerAfterWifi)
         super.onSaveInstanceState(outState)
     }
     private fun color(id: Int) = androidx.core.content.ContextCompat.getColor(this, id)
@@ -517,7 +524,7 @@ class IotActivity : AppCompatActivity() {
             }
         }
         if (scope?.optBoolean("canManage") == true && targetPlant != null) button(cards, "+ Thêm thiết bị vào vườn", !busy) { addDevice() }
-        if (scope?.optBoolean("canManage") == true) button(cards, "Đổi Wi-Fi cho thiết bị", !busy) { openWifiSetup() }
+        if (scope?.optBoolean("canManage") == true) button(cards, "Đổi Wi-Fi cho thiết bị", !busy) { openWifiSetup(thenRegister = false) }
         else if (scope?.optBoolean("canManage") != true) label(cards, "Chỉ chủ vườn có thể thêm thiết bị hoặc gán cây.", 13f)
     }
     private fun screenMenu() {
@@ -662,7 +669,7 @@ class IotActivity : AppCompatActivity() {
     private fun addDevice() {
         AlertDialog.Builder(this).setTitle("Thêm thiết bị")
             .setMessage("Thiết bị mới cần được cài Wi-Fi qua Bluetooth trước, sau đó nhập mã ghép nối.")
-            .setPositiveButton("Cài Wi-Fi") { _, _ -> openWifiSetup() }
+            .setPositiveButton("Cài Wi-Fi") { _, _ -> openWifiSetup(thenRegister = true) }
             .setNeutralButton("Đã có Wi-Fi") { _, _ -> registerDevice() }
             .setNegativeButton("Để sau", null).show()
     }
