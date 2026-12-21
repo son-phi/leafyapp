@@ -4,7 +4,7 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     // Ảnh của người dùng: users/{uid}/plants/{plantId}/cover.jpg,
-    // users/{uid}/diagnoses/{id}.jpg, users/{uid}/identifications/{id}.jpg
+    // users/{uid}/plants/{plantId}/diagnoses/{diagnosisId}.jpg, users/{uid}/identifications/{id}.jpg
     match /users/{userId}/{allPaths=**} {
       allow read: if request.auth != null && request.auth.uid == userId;
       allow write: if request.auth != null && request.auth.uid == userId

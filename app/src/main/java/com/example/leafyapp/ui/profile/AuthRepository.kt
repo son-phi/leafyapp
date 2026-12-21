@@ -4,8 +4,15 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.firestore.Source
+import com.google.firebase.auth.UserProfileChangeRequest
+import com.google.firebase.storage.FirebaseStorage
+import com.google.firebase.storage.StorageMetadata
+import android.net.Uri
+import java.io.File
 
 class AuthRepository {
 
@@ -15,6 +22,53 @@ class AuthRepository {
     // Lấy user hiện tại
     fun getCurrentUser(): FirebaseUser? {
         return auth.currentUser
+    }
+
+    /**
+     * Đổi ảnh đại diện: tải ảnh đã nén lên `users/{uid}/avatar.jpg`, rồi ghi link vào Firebase Auth
+     * và `users/{uid}.avatarUrl` (merge: tạo luôn document nếu còn thiếu).
+     */
+    fun updateAvatar(photo: File, onSuccess: (String) -> Unit, onError: (String) -> Unit) {
+        val user = auth.currentUser?.takeUnless { it.isAnonymous } ?: return onError("Hãy đăng nhập để đổi ảnh đại diện")
+        val ref = FirebaseStorage.getInstance().reference.child("users/${user.uid}/avatar.jpg")
+        ref.putFile(Uri.fromFile(photo), StorageMetadata.Builder().setContentType("image/jpeg").build())
+            .continueWithTask { task ->
+                if (!task.isSuccessful) throw task.exception ?: IllegalStateException("Tải ảnh thất bại")
+                ref.downloadUrl
+            }
+            .addOnSuccessListener { uri ->
+                val url = uri.toString()
+                user.updateProfile(UserProfileChangeRequest.Builder().setPhotoUri(uri).build())
+                db.collection("users").document(user.uid)
+                    .set(hashMapOf("avatarUrl" to url), SetOptions.merge())
+                    .addOnSuccessListener { onSuccess(url) }
+                    .addOnFailureListener { e -> onError(e.message ?: "Lỗi lưu ảnh đại diện") }
+            }
+            .addOnFailureListener { e -> onError("Không tải được ảnh lên: ${e.message}") }
+    }
+
+    /**
+     * Tạo `users/{uid}` cho tài khoản đã đăng nhập (không ẩn danh) nếu document chưa có.
+     * Đăng ký/đăng nhập email không ghi document này, và lần ghi lúc đăng nhập Google có thể thất bại,
+     * nên dữ liệu con (plants, identifications) có thể tồn tại dưới một document cha không có thật.
+     * Chỉ đọc từ server để không tạo lại nhầm khi cache offline chưa có document; đã có thì không ghi đè.
+     */
+    fun ensureUserDocument() {
+        val user = auth.currentUser?.takeUnless { it.isAnonymous } ?: return
+        val ref = db.collection("users").document(user.uid)
+        ref.get(Source.SERVER).addOnSuccessListener { doc ->
+            if (doc.exists()) return@addOnSuccessListener
+            ref.set(
+                hashMapOf(
+                    "email" to (user.email ?: ""),
+                    "fullName" to (user.displayName ?: ""),
+                    "avatarUrl" to (user.photoUrl?.toString() ?: ""),
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "lastLoginAt" to FieldValue.serverTimestamp()
+                ),
+                SetOptions.merge()
+            ).addOnFailureListener { e -> android.util.Log.w("AuthRepository", "Không tạo được users/${user.uid}", e) }
+        }
     }
 
     // Xử lý Liên kết (Link) tài khoản Google
@@ -39,25 +93,32 @@ class AuthRepository {
                     finalPhotoUrl = finalPhotoUrl.replace("s96-c", "s400-c")
                 }
 
-                // A. Cập nhật ngược lại vào Firebase Auth (để lần sau user.photoUrl có dữ liệu)
-                if (finalPhotoUrl != null) {
-                    val profileUpdates = com.google.firebase.auth.UserProfileChangeRequest.Builder()
-                        .setPhotoUri(android.net.Uri.parse(finalPhotoUrl))
-                        .build()
-                    user.updateProfile(profileUpdates)
-                }
+                // Ảnh người dùng tự đổi (avatar.jpg trên Storage) được giữ, không bị ảnh Google ghi đè khi đăng nhập lại
+                db.collection("users").document(user.uid).get().continueWith { t ->
+                    if (t.isSuccessful) t.result?.getString("avatarUrl")?.takeIf { it.contains("avatar.jpg") } else null
+                }.addOnCompleteListener { t ->
+                    val photo = (if (t.isSuccessful) t.result else null) ?: finalPhotoUrl
 
-                // B. Lưu vào Firestore (QUAN TRỌNG: Đây là chỗ điền vào field photoUrl đang bị trống)
-                saveUserToFirestore(
-                    uid = user.uid,
-                    first = firstName,
-                    last = lastName,
-                    full = user.displayName ?: "",
-                    email = user.email ?: "",
-                    photoUrl = finalPhotoUrl, // Truyền URL ảnh vào đây
-                    onSuccess = onSuccess,
-                    onError = onError
-                )
+                    // A. Cập nhật ngược lại vào Firebase Auth (để lần sau user.photoUrl có dữ liệu)
+                    if (photo != null) {
+                        val profileUpdates = com.google.firebase.auth.UserProfileChangeRequest.Builder()
+                            .setPhotoUri(android.net.Uri.parse(photo))
+                            .build()
+                        user.updateProfile(profileUpdates)
+                    }
+
+                    // B. Lưu vào Firestore (QUAN TRỌNG: Đây là chỗ điền vào field photoUrl đang bị trống)
+                    saveUserToFirestore(
+                        uid = user.uid,
+                        first = firstName,
+                        last = lastName,
+                        full = user.displayName ?: "",
+                        email = user.email ?: "",
+                        photoUrl = photo,
+                        onSuccess = onSuccess,
+                        onError = onError
+                    )
+                }
             } else {
                 onSuccess()
             }
