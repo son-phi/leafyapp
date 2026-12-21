@@ -121,7 +121,9 @@ class DiagnoseViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = r.copy(saving = true, saveError = null)
         viewModelScope.launch {
             try {
-                val id = DiagnosisRepository.save(r.draft, r.selectedTasks, r.appliedChanges)
+                // Ảnh lá đi kèm bản ghi để xem lại trong lịch sử; kết quả có sẵn từ màn hình chính chưa nén ảnh
+                val photo = compressed ?: ImageUtils.compress(getApplication(), r.photoPath).also { compressed = it }
+                val id = DiagnosisRepository.save(r.draft, r.selectedTasks, r.appliedChanges, photo)
                 _state.value = DiagnoseUiState.Saved(id, r.selectedTasks.size)
             } catch (e: Exception) {
                 _state.value = r.copy(saving = false, saveError = ErrorMapper.map(e, "Lưu chẩn đoán").userMessage)

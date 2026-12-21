@@ -397,7 +397,8 @@ class PlantDetailActivity : AppCompatActivity() {
                     if (g.diseaseId != null) severityText(g.severity) else null,
                     if (!g.reliable) getString(R.string.pd_unreliable) else null
                 ).joinToString(" · "),
-                extra = trendText(g)
+                extra = trendText(g),
+                imageUrl = g.imageUrl
             )
             row.setOnClickListener { showDiagnosis(g) }
             c.addView(row)
@@ -418,9 +419,18 @@ class PlantDetailActivity : AppCompatActivity() {
         val changes = g.treatmentSnapshot?.scheduleChanges.orEmpty().filter { it.applied }
         if (changes.isNotEmpty()) sb.append("\n\n").append(getString(R.string.diagnose_section_changes)).append(":\n")
             .append(changes.joinToString("\n") { "• ${it.title}: ${it.reason}" })
+        // Ảnh lá đã chụp nằm trên cùng, nội dung chẩn đoán bên dưới (cuộn được khi dài)
+        val body = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(24), dp(8), dp(24), 0)
+            g.imageUrl?.takeIf { it.isNotBlank() }?.let { url ->
+                addView(roundedImage(url, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(220)).apply { bottomMargin = dp(12) }))
+            }
+            addView(text(sb.toString()))
+        }
         MaterialAlertDialogBuilder(this)
             .setTitle(plan?.diseaseName ?: getString(if (g.isHealthy) R.string.diagnose_healthy else R.string.diagnose_unknown))
-            .setMessage(sb.toString())
+            .setView(android.widget.ScrollView(this).apply { addView(body) })
             .setPositiveButton(R.string.common_close, null).show()
     }
 
@@ -454,18 +464,19 @@ class PlantDetailActivity : AppCompatActivity() {
     )
 
     // ===================== helpers =====================
-    private fun timelineRow(icon: String, title: String, sub: String, extra: String?): View {
+    private fun timelineRow(icon: String, title: String, sub: String, extra: String?, imageUrl: String? = null): View {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             background = ContextCompat.getDrawable(context, R.drawable.bg_leafy_card)
             setPadding(dp(14), dp(12), dp(14), dp(12))
             layoutParams = lp(top = 10)
         }
-        row.addView(TextView(this).apply {
+        // Có ảnh (vd. ảnh lá lúc chẩn đoán) thì hiện ảnh thu nhỏ thay cho biểu tượng
+        if (imageUrl.isNullOrBlank()) row.addView(TextView(this).apply {
             text = icon; textSize = 20f; gravity = android.view.Gravity.CENTER
             background = ContextCompat.getDrawable(context, R.drawable.bg_leafy_icon_tile)
             layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
-        })
+        }) else row.addView(roundedImage(imageUrl, LinearLayout.LayoutParams(dp(56), dp(56))))
         row.addView(LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(12), 0, 0, 0)
@@ -475,6 +486,15 @@ class PlantDetailActivity : AppCompatActivity() {
             extra?.let { addView(text(it, size = 13f)) }
         })
         return row
+    }
+
+    private fun roundedImage(url: String, params: LinearLayout.LayoutParams) = android.widget.ImageView(this).apply {
+        scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+        background = ContextCompat.getDrawable(context, R.drawable.bg_leafy_icon_tile)
+        outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+        clipToOutline = true
+        layoutParams = params
+        Glide.with(this@PlantDetailActivity).load(url).centerCrop().into(this)
     }
 
     private fun section(container: LinearLayout, inf: LayoutInflater, title: String, build: (LinearLayout) -> Unit) {
