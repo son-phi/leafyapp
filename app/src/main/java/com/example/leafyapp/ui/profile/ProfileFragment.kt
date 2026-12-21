@@ -13,6 +13,11 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.fragment.app.Fragment
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.lifecycleScope
+import com.example.leafyapp.util.ImageUtils
+import kotlinx.coroutines.launch
 import com.bumptech.glide.Glide
 import com.example.leafyapp.data.repository.AuthRepository
 import com.example.leafyapp.databinding.FragmentProfileBinding
@@ -43,6 +48,44 @@ class ProfileFragment : Fragment() {
     private val authRepository = AuthRepository()
     private lateinit var googleSignInClient: GoogleSignInClient
     private val RC_SIGN_IN = 9001
+
+    // Chọn ảnh đại diện từ thư viện (Photo Picker, không cần quyền đọc bộ nhớ)
+    private val pickAvatar = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri?.let { uploadAvatar(it) }
+    }
+
+    private fun uploadAvatar(uri: Uri) {
+        setAvatarBusy(true)
+        viewLifecycleOwner.lifecycleScope.launch {
+            val photo = try {
+                ImageUtils.compress(requireContext(), uri.toString())
+            } catch (e: Exception) {
+                setAvatarBusy(false)
+                Toast.makeText(context, "Không đọc được ảnh đã chọn", Toast.LENGTH_SHORT).show()
+                return@launch
+            }
+            authRepository.updateAvatar(photo,
+                onSuccess = { url ->
+                    if (_binding == null) return@updateAvatar
+                    setAvatarBusy(false)
+                    Glide.with(this@ProfileFragment).load(url)
+                        .placeholder(com.example.leafyapp.R.drawable.ic_user_solid_full)
+                        .circleCrop().into(binding.ivUserAvatar)
+                    Toast.makeText(context, "Đã đổi ảnh đại diện", Toast.LENGTH_SHORT).show()
+                },
+                onError = { msg ->
+                    if (_binding == null) return@updateAvatar
+                    setAvatarBusy(false)
+                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                }
+            )
+        }
+    }
+
+    private fun setAvatarBusy(busy: Boolean) {
+        binding.pbAvatar.visibility = if (busy) View.VISIBLE else View.GONE
+        binding.layoutAvatar.isEnabled = !busy
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -111,6 +154,7 @@ class ProfileFragment : Fragment() {
                 binding.tvUsername.text = "Guest Gardener"
                 binding.ivUserAvatar.setImageResource(com.example.leafyapp.R.drawable.ic_user_solid_full)
                 binding.btnEditProfile.visibility = View.GONE
+                binding.ivAvatarBadge.visibility = View.GONE
                 binding.btnLogout.visibility = View.GONE
                 binding.btnDeleteAccount.visibility = View.GONE
                 binding.cardSignUpBanner.visibility = View.VISIBLE
@@ -118,6 +162,7 @@ class ProfileFragment : Fragment() {
             } else {
                 binding.tvUsername.text = user.displayName ?: "Gardener"
                 binding.btnEditProfile.visibility = View.VISIBLE
+                binding.ivAvatarBadge.visibility = View.VISIBLE
                 binding.btnLogout.visibility = View.VISIBLE
                 binding.btnDeleteAccount.visibility = View.VISIBLE
                 binding.cardSignUpBanner.visibility = View.GONE
@@ -204,6 +249,13 @@ class ProfileFragment : Fragment() {
 
         binding.rowNotifications.setOnClickListener {
             openNotificationSettings()
+        }
+
+        // Bấm vào ảnh đại diện để đổi ảnh (khách ẩn danh: mời đăng ký trước)
+        binding.layoutAvatar.setOnClickListener {
+            val user = authRepository.getCurrentUser()
+            if (user == null || user.isAnonymous) showSignUpBottomSheet()
+            else pickAvatar.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
         }
 
         // THÊM SỰ KIỆN EDIT PROFILE

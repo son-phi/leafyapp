@@ -21,21 +21,49 @@
             android:paddingTop="40dp"
             android:paddingBottom="24dp">
 
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="90dp"
-                android:layout_height="90dp"
-                app:cardCornerRadius="45dp"
-                app:cardElevation="4dp"
-                app:strokeColor="#FFFFFF"
-                app:strokeWidth="2dp">
+            <FrameLayout
+                android:id="@+id/layout_avatar"
+                android:layout_width="96dp"
+                android:layout_height="96dp"
+                android:contentDescription="Đổi ảnh đại diện">
+
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="90dp"
+                    android:layout_height="90dp"
+                    android:layout_gravity="center"
+                    app:cardCornerRadius="45dp"
+                    app:cardElevation="4dp"
+                    app:strokeColor="#FFFFFF"
+                    app:strokeWidth="2dp">
+
+                    <ImageView
+                        android:id="@+id/iv_user_avatar"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:scaleType="centerCrop"
+                        android:src="@drawable/ic_user_solid_full" />
+
+                    <ProgressBar
+                        android:id="@+id/pb_avatar"
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"
+                        android:layout_gravity="center"
+                        android:visibility="gone" />
+                </com.google.android.material.card.MaterialCardView>
 
                 <ImageView
-                    android:id="@+id/iv_user_avatar"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:scaleType="centerCrop"
-                    android:src="@drawable/ic_user_solid_full" />
-            </com.google.android.material.card.MaterialCardView>
+                    android:id="@+id/iv_avatar_badge"
+                    android:layout_width="30dp"
+                    android:layout_height="30dp"
+                    android:layout_gravity="bottom|end"
+                    android:background="@drawable/bg_avatar_badge"
+                    android:elevation="6dp"
+                    android:importantForAccessibility="no"
+                    android:padding="6dp"
+                    android:src="@drawable/outline_add_a_photo_24"
+                    android:visibility="gone"
+                    app:tint="#FFFFFF" />
+            </FrameLayout>
 
             <TextView
                 android:id="@+id/tv_username"
