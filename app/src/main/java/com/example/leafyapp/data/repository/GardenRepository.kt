@@ -411,6 +411,7 @@ class GardenRepository {
             }
         }
         // Root deletion was authorized transactionally by the IoT backend.
+        DiagnosisRepository.deletePhotos(uid, plantId)
         try {
             com.google.firebase.storage.FirebaseStorage.getInstance().reference
                 .child("users/$uid/plants/$plantId/cover.jpg").delete().await()

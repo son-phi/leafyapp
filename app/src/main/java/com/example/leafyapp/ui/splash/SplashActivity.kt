@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import androidx.appcompat.app.AppCompatActivity
 import com.example.leafyapp.MainActivity
+import com.example.leafyapp.data.repository.AuthRepository
 import com.example.leafyapp.databinding.ActivitySplashBinding
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
@@ -69,6 +70,8 @@ class SplashActivity : AppCompatActivity() {
         val currentUser = auth.currentUser
 
         if (currentUser != null) {
+            // Mọi luồng đăng nhập/đăng ký đều quay về Splash: bù document users/{uid} nếu còn thiếu (chạy nền)
+            AuthRepository().ensureUserDocument()
             // Đã đăng nhập -> Đánh dấu Auth đã xong
             isAuthReady = true
             checkNavigation() // Kiểm tra xem có chuyển màn hình được chưa

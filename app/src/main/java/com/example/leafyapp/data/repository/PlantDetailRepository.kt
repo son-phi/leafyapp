@@ -127,6 +127,7 @@ object PlantDetailRepository {
                 db.batch().apply { chunk.forEach { delete(it.reference) } }.commit().await()
             }
         }
+        DiagnosisRepository.deletePhotos(uid, plantId)
         // Root deletion is handled by the backend before child cleanup.
     }
 }

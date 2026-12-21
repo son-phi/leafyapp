@@ -15,7 +15,12 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.google.firebase.storage.FirebaseStorage
+import com.google.firebase.storage.StorageMetadata
+import android.net.Uri
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeout
+import java.io.File
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.RequestBody.Companion.asRequestBody
 import java.util.Calendar
@@ -57,6 +62,7 @@ object DiagnosisRepository {
     private val db get() = FirebaseFirestore.getInstance()
     private val uid get() = FirebaseAuth.getInstance().currentUser?.uid ?: throw IllegalStateException("Chưa đăng nhập")
     private val diseaseCache = mutableMapOf<String, DiseaseInfo>()
+    private const val UPLOAD_TIMEOUT_MS = 60_000L
 
     private fun plantRef(plantId: String) = db.collection("users").document(uid).collection("plants").document(plantId)
 
@@ -140,16 +146,42 @@ object DiagnosisRepository {
             modelVersion, snapshot, changes, previous, modelNote)
     }
 
-    /** @return id của diagnosis vừa lưu. */
+    /** Ảnh lá của một lần chẩn đoán trên Storage (thư mục theo cây để xóa cây thì dọn được). */
+    private fun photoDir(uid: String, plantId: String) =
+        FirebaseStorage.getInstance().reference.child("users/$uid/plants/$plantId/diagnoses")
+
+    private suspend fun uploadPhoto(plantId: String, diagnosisId: String, photo: File): String = try {
+        val ref = photoDir(uid, plantId).child("$diagnosisId.jpg")
+        withTimeout(UPLOAD_TIMEOUT_MS) {
+            ref.putFile(Uri.fromFile(photo), StorageMetadata.Builder().setContentType("image/jpeg").build()).await()
+            ref.downloadUrl.await().toString()
+        }
+    } catch (e: Exception) {
+        throw ErrorMapper.map(e, "Tải ảnh chẩn đoán lên Storage")
+    }
+
+    /** Xóa mọi ảnh chẩn đoán của cây (khi xóa cây). Lỗi thì bỏ qua: ảnh mồ côi không ảnh hưởng dữ liệu. */
+    suspend fun deletePhotos(uid: String, plantId: String) {
+        try {
+            photoDir(uid, plantId).listAll().await().items.forEach { runCatching { it.delete().await() } }
+        } catch (_: Exception) {
+        }
+    }
+
+    /**
+     * @param photo ảnh lá đã nén; được tải lên trước khi ghi Firestore, lỗi tải ảnh thì chưa ghi gì.
+     * @return id của diagnosis vừa lưu.
+     */
     suspend fun save(
         draft: DiagnosisDraft,
         selectedTaskKeys: Set<String>,
         appliedScheduleIds: Set<String>,
-        imageUrl: String? = null,
+        photo: File? = null,
         timeOfDay: String = "08:00"
     ): String {
         val plant = plantRef(draft.plant.id)
         val diagRef = plant.collection("diagnoses").document()
+        val imageUrl = photo?.let { uploadPhoto(draft.plant.id, diagRef.id, it) }
         val now = Timestamp.now()
         val batch = db.batch()
 
