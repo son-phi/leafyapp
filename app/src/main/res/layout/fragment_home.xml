@@ -87,9 +87,6 @@
         <include
             android:id="@+id/section_tools"
             layout="@layout/layout_home_tools" />
-        <include
-            android:id="@+id/section_trending"
-            layout="@layout/layout_home_trending" />
 
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>
