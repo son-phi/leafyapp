@@ -14,7 +14,7 @@ data class Plant(
     val temperature: String = "",
     val humidity: String = "",
     val image: String = "",
-    val popularity: Int = 0 // Trường dùng để sắp xếp Trending
+    val popularity: Int = 0 // Độ phổ biến của cây
 ) : Serializable {
     // Constructor rỗng bắt buộc để Firebase convert dữ liệu
     constructor() : this(0, "", "", "", "", "", "", "", "", "", "", 0)

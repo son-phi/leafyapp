@@ -17,10 +17,8 @@ import androidx.core.os.bundleOf
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.navigation.fragment.findNavController
-import androidx.recyclerview.widget.LinearLayoutManager
 import com.bumptech.glide.Glide
 import com.example.leafyapp.databinding.FragmentHomeBinding
-import com.example.leafyapp.ui.information.ResultActivity
 import com.example.leafyapp.ui.search.SearchActivity
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
@@ -35,8 +33,6 @@ class HomeFragment : Fragment() {
 
     // Sử dụng viewModel này cho toàn bộ class (Không cần tạo lại biến vm ở onCreateView nữa)
     private val viewModel: HomeViewModel by viewModels()
-
-    private lateinit var trendingAdapter: TrendingAdapter
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -59,7 +55,7 @@ class HomeFragment : Fragment() {
             startActivity(com.example.leafyapp.ui.assistant.AssistantActivity.intent(requireContext()))
         }
 
-        // Clicks cho 4 tool
+        // Clicks cho các tool
         binding.sectionTools.cardToolPlant.setOnClickListener {
             val args = bundleOf("CAMERA_MODE" to "Plant")
             findNavController().navigate(com.example.leafyapp.R.id.navigation_camera, args)
@@ -67,14 +63,6 @@ class HomeFragment : Fragment() {
         binding.sectionTools.cardToolDisease.setOnClickListener {
             val args = bundleOf("CAMERA_MODE" to "Disease")
             findNavController().navigate(com.example.leafyapp.R.id.navigation_camera, args)
-        }
-        binding.sectionTools.cardToolLight.setOnClickListener {
-            val intent = Intent(requireContext(), com.example.leafyapp.ui.tools.LightMeterActivity::class.java)
-            startActivity(intent)
-        }
-        binding.sectionTools.cardToolWater.setOnClickListener {
-            val intent = Intent(requireContext(), com.example.leafyapp.ui.tools.WateringCalculatorActivity::class.java)
-            startActivity(intent)
         }
         binding.sectionTools.btnToolIot.setOnClickListener {
             val intent = Intent(requireContext(), com.example.leafyapp.ui.iot.IotActivity::class.java)
@@ -97,14 +85,8 @@ class HomeFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        // 2. Setup RecyclerView Trending
-        setupTrendingRecyclerView()
-
-        // 3. Quan sát dữ liệu
+        // Quan sát dữ liệu
         setupObservers()
-
-        // Gọi hàm tải dữ liệu Trending
-        viewModel.fetchTrendingPlants()
 
         setupUserGreeting()
     }
@@ -118,29 +100,6 @@ class HomeFragment : Fragment() {
             greetingTextView.text = "Hello, $firstName! \uD83D\uDC4B"
         } else {
             greetingTextView.text = "Hello, Gardener!"
-        }
-    }
-
-    private fun setupTrendingRecyclerView() {
-        // Khởi tạo Adapter và xử lý sự kiện Click vào 1 cây
-        trendingAdapter = TrendingAdapter { plant ->
-            val intent = Intent(requireContext(), ResultActivity::class.java).apply {
-                // [QUAN TRỌNG 1] Đổi Key "RESULT_ID" thành "ID" cho khớp với ResultActivity
-                putExtra("ID", plant.id)
-
-                putExtra("RESULT_LABEL", plant.name)
-                putExtra("RESULT_MODE", "Plant")
-
-                // [QUAN TRỌNG 2] Thêm cờ này để ResultActivity biết KHÔNG ĐƯỢC CỘNG 1
-                putExtra("IS_FROM_DB", true)
-            }
-            startActivity(intent)
-        }
-
-        binding.sectionTrending.rvTrending.apply {
-            adapter = trendingAdapter
-            layoutManager = LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
-            setHasFixedSize(true)
         }
     }
 
@@ -161,11 +120,6 @@ class HomeFragment : Fragment() {
                     .error(com.example.leafyapp.R.drawable.cloud_solid_full)
                     .into(binding.sectionHeader.ivWeather)
             }
-        }
-
-        // Observer Plants (Trending)
-        viewModel.trendingPlants.observe(viewLifecycleOwner) { list ->
-            trendingAdapter.submitList(list)
         }
     }
 

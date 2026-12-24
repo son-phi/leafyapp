@@ -27,29 +27,6 @@
             android:background="@drawable/gradient_black_transparent"
             app:layout_constraintBottom_toBottomOf="parent" />
 
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
-            android:layout_marginTop="12dp"
-            app:cardBackgroundColor="#80000000"
-            app:cardCornerRadius="20dp"
-            app:cardElevation="0dp"
-            app:strokeWidth="0dp"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:paddingHorizontal="8dp"
-                android:paddingVertical="4dp"
-                android:text="Trending"
-                android:textStyle="bold"
-                android:textColor="#FFFFFF"
-                android:textSize="14sp" />
-        </com.google.android.material.card.MaterialCardView>
-
         <TextView
             android:id="@+id/tv_plant_name"
             android:layout_width="0dp"
