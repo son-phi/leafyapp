@@ -69,7 +69,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         app:columnCount="2"
-        app:rowCount="2"
+        app:rowCount="1"
         app:useDefaultMargins="true"
         android:layout_gravity="center_horizontal">
 
@@ -162,100 +162,6 @@
                     android:textAlignment="center"
                     android:textStyle="bold"
                     android:textColor="#C62828"
-                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-                    android:textSize="14sp"/>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/card_tool_light"
-            android:layout_width="0dp"
-            android:layout_height="140dp"
-            android:layout_margin="8dp"
-            app:cardCornerRadius="24dp"
-            app:cardElevation="0dp"
-            app:strokeWidth="0dp"
-            app:cardBackgroundColor="#FFFDE7"
-            app:layout_columnWeight="1"
-            app:layout_rowWeight="1">
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:orientation="vertical"
-                android:gravity="center"
-                android:padding="16dp">
-
-                <com.google.android.material.card.MaterialCardView
-                    android:layout_width="56dp"
-                    android:layout_height="56dp"
-                    app:cardCornerRadius="18dp"
-                    app:cardElevation="0dp"
-                    app:cardBackgroundColor="#FFFFFF"
-                    app:strokeWidth="0dp">
-                    <ImageView
-                        android:layout_width="32dp"
-                        android:layout_height="32dp"
-                        android:layout_gravity="center"
-                        android:src="@drawable/ic_sun"
-                        app:tint="#FBC02D"
-                        android:contentDescription="@string/light_meter" />
-                </com.google.android.material.card.MaterialCardView>
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:text="@string/light_meter"
-                    android:textAlignment="center"
-                    android:textStyle="bold"
-                    android:textColor="#F9A825"
-                    android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
-                    android:textSize="14sp"/>
-            </LinearLayout>
-        </com.google.android.material.card.MaterialCardView>
-
-        <com.google.android.material.card.MaterialCardView
-            android:id="@+id/card_tool_water"
-            android:layout_width="0dp"
-            android:layout_height="140dp"
-            android:layout_margin="8dp"
-            app:cardCornerRadius="24dp"
-            app:cardElevation="0dp"
-            app:strokeWidth="0dp"
-            app:cardBackgroundColor="#E3F2FD"
-            app:layout_columnWeight="1"
-            app:layout_rowWeight="1">
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:orientation="vertical"
-                android:gravity="center"
-                android:padding="16dp">
-
-                <com.google.android.material.card.MaterialCardView
-                    android:layout_width="56dp"
-                    android:layout_height="56dp"
-                    app:cardCornerRadius="18dp"
-                    app:cardElevation="0dp"
-                    app:cardBackgroundColor="#FFFFFF"
-                    app:strokeWidth="0dp">
-                    <ImageView
-                        android:layout_width="32dp"
-                        android:layout_height="32dp"
-                        android:layout_gravity="center"
-                        android:src="@drawable/ic_water"
-                        app:tint="#039BE5"
-                        android:contentDescription="@string/water_meter" />
-                </com.google.android.material.card.MaterialCardView>
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:text="@string/water_meter"
-                    android:textAlignment="center"
-                    android:textStyle="bold"
-                    android:textColor="#0277BD"
                     android:textAppearance="@style/TextAppearance.Material3.TitleMedium"
                     android:textSize="14sp"/>
             </LinearLayout>

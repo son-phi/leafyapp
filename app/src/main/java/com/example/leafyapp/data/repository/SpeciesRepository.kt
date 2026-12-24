@@ -61,7 +61,7 @@ object SpeciesRepository {
         popularity = if (s.imageUrl.isNullOrBlank()) 0 else 1
     )
 
-    /** Toàn bộ danh mục dưới dạng Plant; loài có ảnh lên trước (dùng cho Trending / gợi ý). */
+    /** Toàn bộ danh mục dưới dạng Plant; loài có ảnh lên trước (dùng cho gợi ý). */
     suspend fun allAsPlants(): List<com.example.leafyapp.data.model.Plant> =
         getAll().map { asPlant(it) }.sortedWith(compareByDescending<com.example.leafyapp.data.model.Plant> { it.popularity }.thenBy { it.id })
 
